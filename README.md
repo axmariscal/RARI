@@ -14,8 +14,10 @@ npm run start
 Without Supabase credentials, the app opens in **Local demo mode** with sample athletes and workouts. Changes persist on the device. To use Supabase:
 
 1. Create a Supabase project and run [`supabase/schema.sql`](./supabase/schema.sql) in its SQL editor.
-2. Copy `.env.example` to `.env` and set your project URL and anon key.
+2. Copy `.env.example` to `.env.local` and set your project URL and publishable key.
 3. Restart Expo. Create an account from the sign-in screen; athletes and workouts are scoped to that coach by row-level security.
+
+The Supabase client persists sessions in AsyncStorage and refreshes tokens while the native app is active. Next.js cookie helpers and middleware are not used in this Expo app.
 
 ## v1 scope
 
