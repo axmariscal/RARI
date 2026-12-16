@@ -2,10 +2,12 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Session } from "@supabase/supabase-js";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Athlete, LocalData, Workout } from "@/types";
-import { addDays, toISODate } from "@/lib/mileage";
+import { toISODate } from "@/lib/mileage";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 
 const STORAGE_KEY = "@stride-coach/local-data-v1";
+const DEMO_SEED_VERSION_KEY = "@stride-coach/demo-seed-version";
+const DEMO_SEED_VERSION = "month-v1";
 
 interface AppContextValue {
   athletes: Athlete[];
@@ -31,16 +33,45 @@ function makeDemoData(): LocalData {
     { id: "demo-3", name: "Elliot Brooks", avatar_url: null },
     { id: "demo-4", name: "Sam Rivera", avatar_url: null }
   ];
-  const workouts: Workout[] = [
-    { id: "workout-1", athlete_id: "demo-1", date: today, planned_miles: 5, notes: "Easy conversational miles. Keep the effort relaxed." },
-    { id: "workout-2", athlete_id: "demo-1", date: addDays(today, 2), planned_miles: 7, notes: "Steady aerobic run." },
-    { id: "workout-3", athlete_id: "demo-1", date: addDays(today, 4), planned_miles: 10, notes: "Long run. Bring water and keep it comfortable." },
-    { id: "workout-4", athlete_id: "demo-2", date: addDays(today, 1), planned_miles: 4, notes: "Easy recovery run." },
-    { id: "workout-5", athlete_id: "demo-2", date: addDays(today, 3), planned_miles: 6, notes: "Rolling route, relaxed effort." },
-    { id: "workout-6", athlete_id: "demo-3", date: addDays(today, -1), planned_miles: 3, notes: "Shakeout." },
-    { id: "workout-7", athlete_id: "demo-4", date: addDays(today, 5), planned_miles: 8, notes: "Build gradually through the final miles." }
+  return { athletes, workouts: makeMonthlyDemoWorkouts(athletes, today) };
+}
+
+function makeMonthlyDemoWorkouts(athletes: Athlete[], referenceDate: string): Workout[] {
+  const date = new Date(`${referenceDate}T00:00:00`);
+  const year = date.getFullYear();
+  const month = date.getMonth();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const schedules = [
+    { weekdays: [0, 2, 4, 6], miles: [4, 5, 4, 8] },
+    { weekdays: [1, 3, 5], miles: [3, 5, 7] },
+    { weekdays: [0, 3, 5], miles: [3, 6, 8] },
+    { weekdays: [1, 3, 6], miles: [4, 5, 9] }
   ];
-  return { athletes, workouts };
+  const workouts: Workout[] = [];
+
+  athletes.forEach((athlete, athleteIndex) => {
+    const schedule = schedules[athleteIndex % schedules.length];
+    const notes = schedule.weekdays.length === 3
+      ? ["Easy conversational run.", "Steady aerobic run.", "Long run; build gradually and keep the effort relaxed."]
+      : ["Easy conversational run.", "Steady aerobic run.", "Recovery pace; keep it comfortable.", "Long run; build gradually and keep the effort relaxed."];
+    for (let day = 1; day <= daysInMonth; day += 1) {
+      const workoutDate = new Date(year, month, day);
+      const weekday = (workoutDate.getDay() + 6) % 7;
+      const workoutIndex = schedule.weekdays.indexOf(weekday);
+      if (workoutIndex === -1) continue;
+
+      const isoDate = toISODate(workoutDate);
+      workouts.push({
+        id: `demo-${athlete.id}-${isoDate}`,
+        athlete_id: athlete.id,
+        date: isoDate,
+        planned_miles: schedule.miles[workoutIndex],
+        notes: notes[workoutIndex]
+      });
+    }
+  });
+
+  return workouts;
 }
 
 async function loadDemoData(): Promise<LocalData> {
@@ -48,6 +79,7 @@ async function loadDemoData(): Promise<LocalData> {
   if (!raw) {
     const seed = makeDemoData();
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+    await AsyncStorage.setItem(DEMO_SEED_VERSION_KEY, DEMO_SEED_VERSION);
     return seed;
   }
 
@@ -62,7 +94,18 @@ async function loadDemoData(): Promise<LocalData> {
   ) {
     throw new Error("Saved demo data is invalid. Clear app storage to start a fresh demo.");
   }
-  return parsed as LocalData;
+
+  const data = parsed as LocalData;
+  const seedVersion = await AsyncStorage.getItem(DEMO_SEED_VERSION_KEY);
+  if (seedVersion === DEMO_SEED_VERSION) return data;
+
+  const existingWorkoutDates = new Set(data.workouts.map((workout) => `${workout.athlete_id}:${workout.date}`));
+  const missingWorkouts = makeMonthlyDemoWorkouts(data.athletes, toISODate(new Date()))
+    .filter((workout) => !existingWorkoutDates.has(`${workout.athlete_id}:${workout.date}`));
+  const updatedData = { ...data, workouts: [...data.workouts, ...missingWorkouts] };
+  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updatedData));
+  await AsyncStorage.setItem(DEMO_SEED_VERSION_KEY, DEMO_SEED_VERSION);
+  return updatedData;
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
