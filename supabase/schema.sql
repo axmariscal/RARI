@@ -1,9 +1,15 @@
+create extension if not exists pgcrypto with schema extensions;
+
 create table if not exists public.athletes (
   id uuid primary key default gen_random_uuid(),
   coach_id uuid not null references auth.users (id) on delete cascade,
   name text not null check (length(trim(name)) > 0),
-  avatar_url text
+  avatar_url text,
+  auth_user_id uuid unique references auth.users (id) on delete set null
 );
+
+alter table public.athletes
+  add column if not exists auth_user_id uuid unique references auth.users (id) on delete set null;
 
 create table if not exists public.workouts (
   id uuid primary key default gen_random_uuid(),
@@ -14,19 +20,97 @@ create table if not exists public.workouts (
   unique (athlete_id, date)
 );
 
+create table if not exists public.athlete_invites (
+  athlete_id uuid primary key references public.athletes (id) on delete cascade,
+  code_hash bytea not null unique,
+  expires_at timestamptz not null,
+  redeemed_at timestamptz
+);
+
+create table if not exists public.user_roles (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  role text not null check (role in ('coach', 'athlete')),
+  created_at timestamptz not null default now(),
+  primary key (user_id, role)
+);
+
+insert into public.user_roles (user_id, role)
+select coach_id, 'coach' from public.athletes
+union
+select auth_user_id, 'athlete' from public.athletes where auth_user_id is not null
+on conflict (user_id, role) do nothing;
+
 create index if not exists athletes_coach_id_idx on public.athletes (coach_id);
 create index if not exists workouts_athlete_date_idx on public.workouts (athlete_id, date);
 
 alter table public.athletes enable row level security;
 alter table public.workouts enable row level security;
+alter table public.athlete_invites enable row level security;
+alter table public.user_roles enable row level security;
+
+drop policy if exists "Users read their own roles" on public.user_roles;
+create policy "Users read their own roles"
+  on public.user_roles for select
+  to authenticated
+  using (user_id = (select auth.uid()));
+
+revoke all on public.user_roles from anon, authenticated;
+grant select on public.user_roles to authenticated;
+
+create or replace function public.ensure_coach_role()
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Sign in before selecting the coach workspace.';
+  end if;
+
+  insert into public.user_roles (user_id, role)
+  values (auth.uid(), 'coach')
+  on conflict (user_id, role) do nothing;
+end;
+$$;
 
 drop policy if exists "Coaches manage their athletes" on public.athletes;
-create policy "Coaches manage their athletes"
-  on public.athletes for all
-  using (coach_id = (select auth.uid()))
+drop policy if exists "Coaches and athletes read their profiles" on public.athletes;
+drop policy if exists "Coaches add athletes" on public.athletes;
+drop policy if exists "Athletes update their own avatar" on public.athletes;
+drop policy if exists "Coaches delete their athletes" on public.athletes;
+
+create policy "Coaches and athletes read their profiles"
+  on public.athletes for select
+  using (coach_id = (select auth.uid()) or auth_user_id = (select auth.uid()));
+
+create policy "Coaches add athletes"
+  on public.athletes for insert
   with check (coach_id = (select auth.uid()));
 
+create policy "Athletes update their own avatar"
+  on public.athletes for update
+  using (auth_user_id = (select auth.uid()))
+  with check (
+    auth_user_id = (select auth.uid())
+    and (
+      avatar_url is null
+      or (
+        split_part(avatar_url, '/', 1) = coach_id::text
+        and split_part(avatar_url, '/', 2) = id::text
+        and array_length(string_to_array(avatar_url, '/'), 1) = 3
+        and split_part(avatar_url, '/', 3) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$'
+      )
+    )
+  );
+
+create policy "Coaches delete their athletes"
+  on public.athletes for delete
+  using (coach_id = (select auth.uid()));
+
 drop policy if exists "Coaches manage workouts for their athletes" on public.workouts;
+drop policy if exists "Athletes read their workouts" on public.workouts;
+
 create policy "Coaches manage workouts for their athletes"
   on public.workouts for all
   using (
@@ -44,4 +128,200 @@ create policy "Coaches manage workouts for their athletes"
     )
   );
 
-grant select, insert, update, delete on public.athletes, public.workouts to authenticated;
+create policy "Athletes read their workouts"
+  on public.workouts for select
+  using (
+    exists (
+      select 1 from public.athletes
+      where athletes.id = workouts.athlete_id
+        and athletes.auth_user_id = (select auth.uid())
+    )
+  );
+
+revoke all on public.athlete_invites from anon, authenticated;
+revoke update on public.athletes from authenticated;
+grant select, insert, delete on public.athletes to authenticated;
+grant update (avatar_url) on public.athletes to authenticated;
+grant select, insert, update, delete on public.workouts to authenticated;
+
+create or replace function public.create_athlete_invite(p_athlete_id uuid)
+returns text
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+declare
+  v_code text := replace(gen_random_uuid()::text, '-', '');
+begin
+  if auth.uid() is null or not exists (
+    select 1
+    from public.athletes
+    where id = p_athlete_id
+      and coach_id = auth.uid()
+      and auth_user_id is null
+  ) then
+    raise exception 'Athlete not found or already connected to an account.';
+  end if;
+
+  insert into public.athlete_invites (athlete_id, code_hash, expires_at, redeemed_at)
+  values (
+    p_athlete_id,
+    extensions.digest(v_code, 'sha256'),
+    now() + interval '7 days',
+    null
+  )
+  on conflict (athlete_id) do update
+  set code_hash = excluded.code_hash,
+      expires_at = excluded.expires_at,
+      redeemed_at = null;
+
+  return v_code;
+end;
+$$;
+
+create or replace function public.redeem_athlete_invite(p_code text)
+returns uuid
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+declare
+  v_athlete_id uuid;
+begin
+  if auth.uid() is null then
+    raise exception 'Sign in before redeeming an athlete invite.';
+  end if;
+
+  if p_code is null or lower(trim(p_code)) !~ '^[0-9a-f]{32}$' then
+    raise exception 'That invite code is invalid or expired.';
+  end if;
+
+  select athlete_id into v_athlete_id
+  from public.athlete_invites
+  where code_hash = extensions.digest(lower(trim(p_code)), 'sha256')
+    and expires_at > now()
+    and redeemed_at is null
+  for update;
+
+  if v_athlete_id is null then
+    raise exception 'That invite code is invalid, expired, or already used.';
+  end if;
+
+  update public.athletes
+  set auth_user_id = auth.uid()
+  where id = v_athlete_id
+    and auth_user_id is null;
+
+  if not found then
+    raise exception 'This athlete profile is already connected to an account.';
+  end if;
+
+  update public.athlete_invites
+  set redeemed_at = now()
+  where athlete_id = v_athlete_id;
+
+  insert into public.user_roles (user_id, role)
+  values (auth.uid(), 'athlete')
+  on conflict (user_id, role) do nothing;
+
+  return v_athlete_id;
+end;
+$$;
+
+revoke all on function public.ensure_coach_role() from public, anon;
+revoke all on function public.create_athlete_invite(uuid) from public, anon;
+revoke all on function public.redeem_athlete_invite(text) from public, anon;
+grant execute on function public.ensure_coach_role() to authenticated;
+grant execute on function public.create_athlete_invite(uuid) to authenticated;
+grant execute on function public.redeem_athlete_invite(text) to authenticated;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('athlete-avatars', 'athlete-avatars', false, 1048576, array['image/jpeg'])
+on conflict (id) do update
+set public = false,
+    file_size_limit = 1048576,
+    allowed_mime_types = array['image/jpeg'];
+
+drop policy if exists "Athletes read their coach-scoped avatars" on storage.objects;
+drop policy if exists "Athletes upload their own avatars" on storage.objects;
+drop policy if exists "Athletes replace their own avatars" on storage.objects;
+drop policy if exists "Athletes delete their own avatars" on storage.objects;
+
+create policy "Athletes read their coach-scoped avatars"
+  on storage.objects for select
+  to authenticated
+  using (
+    bucket_id = 'athlete-avatars'
+    and array_length(storage.foldername(name), 1) = 2
+    and split_part(name, '/', 3) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$'
+    and exists (
+      select 1
+      from public.athletes
+      where athletes.id::text = (storage.foldername(name))[2]
+        and athletes.coach_id::text = (storage.foldername(name))[1]
+        and (
+          athletes.coach_id = (select auth.uid())
+          or athletes.auth_user_id = (select auth.uid())
+        )
+    )
+  );
+
+create policy "Athletes upload their own avatars"
+  on storage.objects for insert
+  to authenticated
+  with check (
+    bucket_id = 'athlete-avatars'
+    and array_length(storage.foldername(name), 1) = 2
+    and split_part(name, '/', 3) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$'
+    and exists (
+      select 1
+      from public.athletes
+      where athletes.id::text = (storage.foldername(name))[2]
+        and athletes.coach_id::text = (storage.foldername(name))[1]
+        and athletes.auth_user_id = (select auth.uid())
+    )
+  );
+
+create policy "Athletes replace their own avatars"
+  on storage.objects for update
+  to authenticated
+  using (
+    bucket_id = 'athlete-avatars'
+    and array_length(storage.foldername(name), 1) = 2
+    and split_part(name, '/', 3) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$'
+    and exists (
+      select 1
+      from public.athletes
+      where athletes.id::text = (storage.foldername(name))[2]
+        and athletes.coach_id::text = (storage.foldername(name))[1]
+        and athletes.auth_user_id = (select auth.uid())
+    )
+  )
+  with check (
+    bucket_id = 'athlete-avatars'
+    and array_length(storage.foldername(name), 1) = 2
+    and split_part(name, '/', 3) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$'
+    and exists (
+      select 1
+      from public.athletes
+      where athletes.id::text = (storage.foldername(name))[2]
+        and athletes.coach_id::text = (storage.foldername(name))[1]
+        and athletes.auth_user_id = (select auth.uid())
+    )
+  );
+
+create policy "Athletes delete their own avatars"
+  on storage.objects for delete
+  to authenticated
+  using (
+    bucket_id = 'athlete-avatars'
+    and array_length(storage.foldername(name), 1) = 2
+    and split_part(name, '/', 3) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$'
+    and exists (
+      select 1
+      from public.athletes
+      where athletes.id::text = (storage.foldername(name))[2]
+        and athletes.coach_id::text = (storage.foldername(name))[1]
+        and athletes.auth_user_id = (select auth.uid())
+    )
+  );

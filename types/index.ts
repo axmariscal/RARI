@@ -1,6 +1,7 @@
 export interface Athlete {
   id: string;
   coach_id?: string;
+  auth_user_id?: string | null;
   name: string;
   avatar_url: string | null;
 }
@@ -14,6 +15,7 @@ export interface Workout {
 }
 
 export type ScheduleView = "day" | "week" | "month";
+export type AccountRole = "coach" | "athlete";
 
 export interface LocalData {
   athletes: Athlete[];

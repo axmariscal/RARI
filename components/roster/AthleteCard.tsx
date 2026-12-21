@@ -1,6 +1,7 @@
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Athlete } from "@/types";
 import { formatMiles } from "@/lib/mileage";
+import { AthleteAvatar } from "@/components/roster/AthleteAvatar";
 
 interface Props {
   athlete: Athlete;
@@ -9,16 +10,8 @@ interface Props {
   layout?: "grid" | "list";
 }
 
-const avatarColors = ["bg-lime", "bg-sky-100", "bg-orange-100", "bg-violet-100"];
-
 export function AthleteCard({ athlete, weeklyMiles, onPress, layout = "grid" }: Props) {
   const isList = layout === "list";
-  const initials = athlete.name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-  const colorIndex = athlete.name.charCodeAt(0) % avatarColors.length;
 
   return (
     <Pressable
@@ -28,13 +21,11 @@ export function AthleteCard({ athlete, weeklyMiles, onPress, layout = "grid" }: 
       className="border border-[#E6E9E1] bg-white active:opacity-80"
       style={[styles.card, isList ? styles.listCard : styles.gridCard]}
     >
-      {athlete.avatar_url ? (
-        <Image source={{ uri: athlete.avatar_url }} className="rounded-full" style={isList ? styles.listAvatar : styles.gridAvatar} />
-      ) : (
-        <View className={`items-center justify-center rounded-full ${avatarColors[colorIndex]}`} style={isList ? styles.listAvatar : styles.gridAvatar}>
-          <Text className="font-bold text-ink" style={isList ? styles.listInitials : styles.gridInitials}>{initials}</Text>
-        </View>
-      )}
+      <AthleteAvatar
+        athlete={athlete}
+        className={isList ? "h-12 w-12" : "h-14 w-14"}
+        textClassName={isList ? "text-base" : "text-lg"}
+      />
       <View className="min-w-0" style={isList ? styles.listDetails : styles.gridDetails}>
         <Text numberOfLines={1} className="text-lg font-bold text-ink">{athlete.name}</Text>
         <View className="self-start rounded-full bg-canvas px-3 py-1.5" style={isList ? styles.listMileage : styles.gridMileage}>
@@ -64,20 +55,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderRadius: 16,
     padding: 16
-  },
-  gridAvatar: {
-    width: 56,
-    height: 56
-  },
-  listAvatar: {
-    width: 48,
-    height: 48
-  },
-  gridInitials: {
-    fontSize: 18
-  },
-  listInitials: {
-    fontSize: 16
   },
   gridDetails: {
     marginTop: "auto",

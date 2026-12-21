@@ -6,6 +6,7 @@ import { DayView } from "@/components/calendar/DayView";
 import { MonthView } from "@/components/calendar/MonthView";
 import { ViewSwitcher } from "@/components/calendar/ViewSwitcher";
 import { WeekView } from "@/components/calendar/WeekView";
+import { InviteAthleteModal } from "@/components/roster/InviteAthleteModal";
 import { EditWorkoutModal } from "@/components/workout/EditWorkoutModal";
 import { useAppData } from "@/lib/AppContext";
 import { formatMiles, fromISODate, getMonthDates, getWeekDates, mileageBetween, moveDate, toISODate } from "@/lib/mileage";
@@ -13,10 +14,11 @@ import type { ScheduleView } from "@/types";
 
 export default function AthleteScheduleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { athletes, workouts, loading, session, demoMode, saveWorkout } = useAppData();
+  const { athletes, workouts, athleteProfile, activeRole, loading, session, demoMode, createAthleteInvite, saveWorkout } = useAppData();
   const [view, setView] = useState<ScheduleView>("week");
   const [selectedDate, setSelectedDate] = useState(toISODate(new Date()));
   const [editing, setEditing] = useState(false);
+  const [inviting, setInviting] = useState(false);
   const athlete = athletes.find((item) => item.id === id);
   const athleteWorkouts = useMemo(() => workouts.filter((workout) => workout.athlete_id === id), [workouts, id]);
   const weekDates = getWeekDates(selectedDate);
@@ -25,7 +27,8 @@ export default function AthleteScheduleScreen() {
 
   useEffect(() => {
     if (!loading && !demoMode && !session) router.replace("/");
-  }, [demoMode, loading, session]);
+    if (activeRole === "athlete") router.replace("/");
+  }, [activeRole, demoMode, loading, session]);
 
   if (loading) return <View className="flex-1 items-center justify-center bg-canvas"><ActivityIndicator size="large" color="#245B45" /></View>;
   if (!demoMode && !session) return null;
@@ -70,7 +73,14 @@ export default function AthleteScheduleScreen() {
             <Text className="text-lg text-forest">‹</Text>
             <Text className="text-sm font-semibold text-ink">Roster</Text>
           </Pressable>
-          <Text className="text-sm font-semibold text-muted">{athleteWorkouts.length} planned {athleteWorkouts.length === 1 ? "workout" : "workouts"}</Text>
+          <View className="flex-row items-center gap-2">
+            <Text className="text-sm font-semibold text-muted">{athleteWorkouts.length} planned {athleteWorkouts.length === 1 ? "workout" : "workouts"}</Text>
+            {!demoMode && session && !athlete.auth_user_id ? (
+              <Pressable onPress={() => setInviting(true)} className="rounded-full bg-forest px-4 py-2.5">
+                <Text className="text-sm font-semibold text-white">Invite athlete</Text>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
 
         {demoMode ? (
@@ -130,6 +140,12 @@ export default function AthleteScheduleScreen() {
         workout={workout}
         onClose={() => setEditing(false)}
         onSave={(miles, notes) => saveWorkout(athlete.id, selectedDate, miles, notes)}
+      />
+      <InviteAthleteModal
+        visible={inviting}
+        athleteName={athlete.name}
+        onClose={() => setInviting(false)}
+        onCreate={() => createAthleteInvite(athlete.id)}
       />
     </SafeAreaView>
   );
