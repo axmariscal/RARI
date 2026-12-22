@@ -51,12 +51,12 @@ export function EditWorkoutModal({ visible, dateLabel, workout, onClose, onSave 
           className="max-h-[92%] rounded-t-[32px] bg-white md:mx-auto md:w-full md:max-w-xl md:rounded-[32px]"
           contentContainerClassName="px-6 pb-10 pt-5 md:p-8"
         >
-          <View className="mb-6 h-1 w-10 self-center rounded-full bg-[#D9DED6] md:hidden" />
+          <View className="mb-6 h-1 w-10 self-center rounded-full bg-[#E8D8E1] md:hidden" />
           <Text className="text-2xl font-bold text-ink">Plan a workout</Text>
           <Text className="mt-1 text-sm text-muted">{dateLabel}</Text>
 
           <Text className="mb-2 mt-7 text-sm font-semibold text-ink">Planned miles</Text>
-          <View className="flex-row items-center rounded-2xl border border-[#E1E5DD] bg-[#FAFBF8] px-4">
+          <View className="flex-row items-center rounded-2xl border border-[#EBDCE5] bg-[#FFFAFC] px-4">
             <TextInput
               value={miles}
               onChangeText={setMiles}
@@ -75,16 +75,16 @@ export function EditWorkoutModal({ visible, dateLabel, workout, onClose, onSave 
             multiline
             textAlignVertical="top"
             placeholder="Add coaching cues, route ideas, or anything else to remember…"
-            placeholderTextColor="#99A39D"
-            className="min-h-[150px] rounded-2xl border border-[#E1E5DD] bg-[#FAFBF8] p-4 text-base leading-6 text-ink"
+            placeholderTextColor="#A8929F"
+            className="min-h-[150px] rounded-2xl border border-[#EBDCE5] bg-[#FFFAFC] p-4 text-base leading-6 text-ink"
             accessibilityLabel="Workout notes"
           />
           {error ? <Text accessibilityRole="alert" className="mt-2 text-sm text-red-600">{error}</Text> : null}
           <View className="mt-6 flex-row gap-3">
-            <Pressable disabled={saving} onPress={onClose} className="h-12 flex-1 items-center justify-center rounded-full border border-[#E1E5DD]">
+            <Pressable disabled={saving} onPress={onClose} className="h-12 flex-1 items-center justify-center rounded-full border border-[#EBDCE5]">
               <Text className="font-semibold text-ink">Cancel</Text>
             </Pressable>
-            <Pressable disabled={saving} onPress={() => void save()} className="h-12 flex-1 items-center justify-center rounded-full bg-forest">
+            <Pressable disabled={saving} onPress={() => void save()} className="h-12 flex-1 items-center justify-center rounded-full bg-magenta">
               <Text className="font-semibold text-white">{saving ? "Saving…" : "Save workout"}</Text>
             </Pressable>
           </View>

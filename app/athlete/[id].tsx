@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { DayView } from "@/components/calendar/DayView";
 import { MonthView } from "@/components/calendar/MonthView";
 import { ViewSwitcher } from "@/components/calendar/ViewSwitcher";
-import { WeekView } from "@/components/calendar/WeekView";
+import { WeekView, type WeekLayout } from "@/components/calendar/WeekView";
 import { InviteAthleteModal } from "@/components/roster/InviteAthleteModal";
 import { EditWorkoutModal } from "@/components/workout/EditWorkoutModal";
 import { useAppData } from "@/lib/AppContext";
@@ -16,6 +16,7 @@ export default function AthleteScheduleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { athletes, workouts, athleteProfile, activeRole, loading, session, demoMode, createAthleteInvite, saveWorkout } = useAppData();
   const [view, setView] = useState<ScheduleView>("week");
+  const [weekLayout, setWeekLayout] = useState<WeekLayout>("list");
   const [selectedDate, setSelectedDate] = useState(toISODate(new Date()));
   const [editing, setEditing] = useState(false);
   const [inviting, setInviting] = useState(false);
@@ -30,13 +31,13 @@ export default function AthleteScheduleScreen() {
     if (activeRole === "athlete") router.replace("/");
   }, [activeRole, demoMode, loading, session]);
 
-  if (loading) return <View className="flex-1 items-center justify-center bg-canvas"><ActivityIndicator size="large" color="#245B45" /></View>;
+  if (loading) return <View className="flex-1 items-center justify-center bg-canvas"><ActivityIndicator size="large" color="#701A50" /></View>;
   if (!demoMode && !session) return null;
   if (!athlete) {
     return (
       <SafeAreaView className="flex-1 items-center justify-center bg-canvas px-6">
         <Text className="text-xl font-bold text-ink">Athlete not found</Text>
-        <Pressable onPress={() => router.replace("/")} className="mt-5 rounded-full bg-forest px-5 py-3"><Text className="font-semibold text-white">Back to roster</Text></Pressable>
+        <Pressable onPress={() => router.replace("/")} className="mt-5 rounded-full bg-magenta px-5 py-3"><Text className="font-semibold text-white">Back to roster</Text></Pressable>
       </SafeAreaView>
     );
   }
@@ -66,17 +67,17 @@ export default function AthleteScheduleScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#F5F6F1", overflow: Platform.OS === "web" ? "scroll" : "visible" }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: "#FFF7FA", overflow: Platform.OS === "web" ? "scroll" : "visible" }}>
       <ScrollView style={{ flex: 1 }} contentContainerClassName="mx-auto w-full max-w-5xl px-5 pb-12 pt-4 sm:px-8 sm:pt-8">
         <View className="flex-row items-center justify-between">
-          <Pressable onPress={() => router.back()} className="flex-row items-center gap-2 rounded-full border border-[#E1E5DD] bg-white px-4 py-2.5">
-            <Text className="text-lg text-forest">‹</Text>
+          <Pressable onPress={() => router.back()} className="flex-row items-center gap-2 rounded-full border border-[#EBDCE5] bg-white px-4 py-2.5">
+            <Text className="text-lg text-magenta">‹</Text>
             <Text className="text-sm font-semibold text-ink">Roster</Text>
           </Pressable>
           <View className="flex-row items-center gap-2">
             <Text className="text-sm font-semibold text-muted">{athleteWorkouts.length} planned {athleteWorkouts.length === 1 ? "workout" : "workouts"}</Text>
             {!demoMode && session && !athlete.auth_user_id ? (
-              <Pressable onPress={() => setInviting(true)} className="rounded-full bg-forest px-4 py-2.5">
+              <Pressable onPress={() => setInviting(true)} className="rounded-full bg-magenta px-4 py-2.5">
                 <Text className="text-sm font-semibold text-white">Invite athlete</Text>
               </Pressable>
             ) : null}
@@ -84,14 +85,14 @@ export default function AthleteScheduleScreen() {
         </View>
 
         {demoMode ? (
-          <View className="mt-5 rounded-2xl border border-[#DDE8D2] bg-[#EEF5E7] px-4 py-3">
-            <Text className="text-xs font-semibold text-forest">Local demo mode · changes stay on this device</Text>
+          <View className="mt-5 rounded-2xl border border-[#F3D5E4] bg-[#FFF0F7] px-4 py-3">
+            <Text className="text-xs font-semibold text-magenta">Local demo mode · changes stay on this device</Text>
           </View>
         ) : null}
 
         <View className="mt-8 flex-col justify-between gap-5 sm:flex-row sm:items-end">
           <View>
-            <Text className="text-sm font-semibold uppercase tracking-[2px] text-forest">Training schedule</Text>
+            <Text className="text-sm font-semibold uppercase tracking-[2px] text-magenta">Training schedule</Text>
             <Text className="mt-2 text-3xl font-bold tracking-tight text-ink sm:text-4xl">{athlete.name}</Text>
           </View>
           <ViewSwitcher value={view} onChange={setView} />
@@ -99,30 +100,27 @@ export default function AthleteScheduleScreen() {
 
         <View className="mb-5 mt-8 flex-row items-center justify-between">
           <View className="flex-row items-center gap-3">
-            <Pressable onPress={() => navigateRange(-1)} accessibilityLabel="Previous range" className="h-10 w-10 items-center justify-center rounded-full border border-[#E1E5DD] bg-white">
+            <Pressable onPress={() => navigateRange(-1)} accessibilityLabel="Previous range" className="h-10 w-10 items-center justify-center rounded-full border border-[#EBDCE5] bg-white">
               <Text className="text-xl text-ink">‹</Text>
             </Pressable>
             <Text className="min-w-[150px] text-center text-base font-bold text-ink">{rangeLabel}</Text>
-            <Pressable onPress={() => navigateRange(1)} accessibilityLabel="Next range" className="h-10 w-10 items-center justify-center rounded-full border border-[#E1E5DD] bg-white">
+            <Pressable onPress={() => navigateRange(1)} accessibilityLabel="Next range" className="h-10 w-10 items-center justify-center rounded-full border border-[#EBDCE5] bg-white">
               <Text className="text-xl text-ink">›</Text>
             </Pressable>
           </View>
           <Pressable onPress={() => setSelectedDate(toISODate(new Date()))} className="rounded-full px-3 py-2">
-            <Text className="text-sm font-semibold text-forest">Today</Text>
+            <Text className="text-sm font-semibold text-magenta">Today</Text>
           </Pressable>
         </View>
 
         {view === "day" ? (
           <DayView
-            date={selectedDate}
             workout={workout}
-            onPrevious={() => navigateRange(-1)}
-            onNext={() => navigateRange(1)}
             onEdit={() => openWorkoutEditor()}
           />
         ) : null}
         {view === "week" ? (
-          <WeekView dates={weekDates} workouts={visibleWorkouts} onSelectDate={openWorkoutEditor} />
+          <WeekView dates={weekDates} workouts={visibleWorkouts} onSelectDate={openWorkoutEditor} layout={weekLayout} onLayoutChange={setWeekLayout} />
         ) : null}
         {view === "month" ? (
           <View>

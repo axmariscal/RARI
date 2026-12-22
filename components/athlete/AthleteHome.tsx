@@ -24,7 +24,7 @@ export function AthleteHome() {
   const selectedWorkout = workoutByDate.get(selectedDate);
 
   if (!athleteProfile || loading) {
-    return <View className="flex-1 items-center justify-center bg-canvas"><ActivityIndicator size="large" color="#245B45" /></View>;
+    return <View className="flex-1 items-center justify-center bg-canvas"><ActivityIndicator size="large" color="#701A50" /></View>;
   }
 
   const choosePhoto = async () => {
@@ -70,30 +70,30 @@ export function AthleteHome() {
     <SafeAreaView className="flex-1 bg-canvas">
       <ScrollView contentContainerClassName="mx-auto w-full max-w-5xl px-5 pb-12 pt-5 sm:px-8 sm:pt-8">
         <View className="flex-row items-center justify-between">
-          <Text className="text-lg font-bold text-ink">stride<Text className="font-medium text-muted"> / athlete</Text></Text>
+          <Text className="text-lg font-bold text-ink">rari<Text className="font-medium text-muted"> / athlete</Text></Text>
           <View className="flex-row items-center gap-2">
             {accountRoles.includes("coach") ? (
-              <Pressable onPress={() => void setActiveRole("coach").catch((caught: unknown) => setAccountError(caught instanceof Error ? caught.message : "Unable to switch workspace."))} className="rounded-full border border-[#E1E5DD] bg-white px-4 py-2">
-                <Text className="text-sm font-semibold text-forest">Coach workspace</Text>
+              <Pressable onPress={() => void setActiveRole("coach").catch((caught: unknown) => setAccountError(caught instanceof Error ? caught.message : "Unable to switch workspace."))} className="rounded-full border border-[#EBDCE5] bg-white px-4 py-2">
+                <Text className="text-sm font-semibold text-magenta">Coach workspace</Text>
               </Pressable>
             ) : null}
             <Pressable onPress={() => {
               setAccountError(null);
               void signOut().catch((caught: unknown) => setAccountError(caught instanceof Error ? caught.message : "Unable to sign out."));
-            }} className="rounded-full border border-[#E1E5DD] bg-white px-4 py-2">
+            }} className="rounded-full border border-[#EBDCE5] bg-white px-4 py-2">
               <Text className="text-sm font-semibold text-muted">Sign out</Text>
             </Pressable>
           </View>
         </View>
         {accountError ? <Text accessibilityRole="alert" className="mt-3 text-sm text-red-700">{accountError}</Text> : null}
 
-        <View className="mt-8 flex-row items-center gap-4 rounded-3xl border border-[#E6E9E1] bg-white p-5">
+        <View className="mt-8 flex-row items-center gap-4 rounded-3xl border border-[#F0E2EA] bg-white p-5">
           <AthleteAvatar athlete={athleteProfile} className="h-20 w-20" textClassName="text-2xl" />
           <View className="min-w-0 flex-1">
-            <Text className="text-xs font-semibold uppercase tracking-[2px] text-forest">Your athlete profile</Text>
+            <Text className="text-xs font-semibold uppercase tracking-[2px] text-magenta">Your athlete profile</Text>
             <Text numberOfLines={1} className="mt-1 text-2xl font-bold text-ink">{athleteProfile.name}</Text>
             <Pressable disabled={uploading} onPress={() => void choosePhoto()} className="mt-2 self-start">
-              <Text className="text-sm font-semibold text-forest">{uploading ? "Saving photo…" : athleteProfile.avatar_url ? "Change profile photo" : "Add a profile photo"}</Text>
+              <Text className="text-sm font-semibold text-magenta">{uploading ? "Saving photo…" : athleteProfile.avatar_url ? "Change profile photo" : "Add a profile photo"}</Text>
             </Pressable>
           </View>
         </View>
@@ -106,22 +106,22 @@ export function AthleteHome() {
         <View className="mt-6 flex-row justify-between gap-3 sm:items-center">
           <ViewSwitcher value={view} onChange={setView} />
           <Pressable onPress={() => setSelectedDate(toISODate(new Date()))} className="rounded-full px-3 py-2">
-            <Text className="text-sm font-semibold text-forest">Today</Text>
+            <Text className="text-sm font-semibold text-magenta">Today</Text>
           </Pressable>
         </View>
         <View className="mb-4 mt-4 flex-row items-center justify-between">
-          <Pressable onPress={() => navigateRange(-1)} accessibilityLabel="Previous range" className="h-10 w-10 items-center justify-center rounded-full border border-[#E1E5DD] bg-white">
+          <Pressable onPress={() => navigateRange(-1)} accessibilityLabel="Previous range" className="h-10 w-10 items-center justify-center rounded-full border border-[#EBDCE5] bg-white">
             <Text className="text-xl text-ink">‹</Text>
           </Pressable>
           <Text className="text-base font-bold text-ink">{dateLabel}</Text>
-          <Pressable onPress={() => navigateRange(1)} accessibilityLabel="Next range" className="h-10 w-10 items-center justify-center rounded-full border border-[#E1E5DD] bg-white">
+          <Pressable onPress={() => navigateRange(1)} accessibilityLabel="Next range" className="h-10 w-10 items-center justify-center rounded-full border border-[#EBDCE5] bg-white">
             <Text className="text-xl text-ink">›</Text>
           </Pressable>
         </View>
 
         {view === "week" ? (
           <>
-            <View className="mb-4 rounded-3xl bg-forest px-5 py-5">
+            <View className="mb-4 rounded-3xl bg-magenta px-5 py-5">
               <Text className="text-sm font-medium text-white/75">Weekly mileage</Text>
               <Text className="mt-1 text-3xl font-bold text-white">{formatMiles(weeklyTotal)} <Text className="text-base font-medium text-white/75">mi</Text></Text>
             </View>
@@ -130,12 +130,12 @@ export function AthleteHome() {
                 const workout = workoutByDate.get(date);
                 const dateValue = fromISODate(date);
                 return (
-                  <View key={date} className="flex-row items-center gap-4 rounded-2xl border border-[#E6E9E1] bg-white p-4">
+                  <View key={date} className="flex-row items-center gap-4 rounded-2xl border border-[#F0E2EA] bg-white p-4">
                     <View className="w-14">
                       <Text className="text-xs font-semibold uppercase text-muted">{dateValue.toLocaleDateString(undefined, { weekday: "short" })}</Text>
                       <Text className="mt-1 text-lg font-bold text-ink">{dateValue.getDate()}</Text>
                     </View>
-                    <View className="h-10 w-px bg-[#E6E9E1]" />
+                    <View className="h-10 w-px bg-[#F0E2EA]" />
                     <View className="min-w-0 flex-1">
                       {workout ? (
                         <>
@@ -152,7 +152,7 @@ export function AthleteHome() {
         ) : null}
 
         {view === "day" ? (
-          <View className="min-h-[240px] rounded-3xl border border-[#E6E9E1] bg-white p-6">
+          <View className="min-h-[240px] rounded-3xl border border-[#F0E2EA] bg-white p-6">
             {selectedWorkout ? (
               <>
                 <Text className="text-sm font-semibold uppercase tracking-wide text-muted">Workout notes</Text>

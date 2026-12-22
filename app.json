@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Stride Coach",
+    "name": "Rari",
     "slug": "stride-coach",
     "scheme": "stridecoach",
     "version": "1.0.0",
@@ -11,11 +11,12 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Stride Coach lets athletes choose an optional profile photo.",
+          "photosPermission": "Rari lets athletes choose an optional profile photo.",
           "cameraPermission": false,
           "microphonePermission": false
         }
-      ]
+      ],
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true

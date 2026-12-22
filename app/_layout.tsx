@@ -34,7 +34,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AppProvider>
         <StatusBar style="dark" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#F5F6F1" } }} />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#FFF7FA" } }} />
       </AppProvider>
     </SafeAreaProvider>
   );

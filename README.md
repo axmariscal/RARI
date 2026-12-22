@@ -1,4 +1,4 @@
-# Stride Coach
+# Rari
 
 An iOS-first running-coach app built with Expo, Expo Router, React Native, NativeWind, and Supabase. The first release covers athlete rosters and manually planned daily, weekly, and monthly training.
 

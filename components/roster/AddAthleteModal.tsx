@@ -41,7 +41,7 @@ export function AddAthleteModal({ visible, onClose, onSave }: Props) {
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1 justify-end bg-black/40 md:justify-center md:px-6">
         <Pressable className="absolute inset-0" onPress={close} accessibilityLabel="Close dialog" />
         <View className="rounded-t-[32px] bg-white px-6 pb-10 pt-5 md:mx-auto md:w-full md:max-w-lg md:rounded-[32px] md:p-8">
-          <View className="mb-6 h-1 w-10 self-center rounded-full bg-[#D9DED6] md:hidden" />
+          <View className="mb-6 h-1 w-10 self-center rounded-full bg-[#E8D8E1] md:hidden" />
           <Text className="text-2xl font-bold text-ink">Add an athlete</Text>
           <Text className="mt-2 text-sm leading-5 text-muted">Start building your roster. You can plan their training as soon as they're added.</Text>
           <Text className="mb-2 mt-6 text-sm font-semibold text-ink">Full name</Text>
@@ -52,15 +52,15 @@ export function AddAthleteModal({ visible, onClose, onSave }: Props) {
             onSubmitEditing={() => void save()}
             returnKeyType="done"
             placeholder="e.g. Alex Morgan"
-            placeholderTextColor="#99A39D"
-            className="h-14 rounded-2xl border border-[#E1E5DD] bg-[#FAFBF8] px-4 text-base text-ink"
+            placeholderTextColor="#A8929F"
+            className="h-14 rounded-2xl border border-[#EBDCE5] bg-[#FFFAFC] px-4 text-base text-ink"
           />
           {error ? <Text accessibilityRole="alert" className="mt-2 text-sm text-red-600">{error}</Text> : null}
           <View className="mt-6 flex-row gap-3">
-            <Pressable onPress={close} className="h-12 flex-1 items-center justify-center rounded-full border border-[#E1E5DD]">
+            <Pressable onPress={close} className="h-12 flex-1 items-center justify-center rounded-full border border-[#EBDCE5]">
               <Text className="font-semibold text-ink">Cancel</Text>
             </Pressable>
-            <Pressable disabled={saving} onPress={() => void save()} className="h-12 flex-1 items-center justify-center rounded-full bg-forest">
+            <Pressable disabled={saving} onPress={() => void save()} className="h-12 flex-1 items-center justify-center rounded-full bg-magenta">
               <Text className="font-semibold text-white">{saving ? "Adding…" : "Add athlete"}</Text>
             </Pressable>
           </View>

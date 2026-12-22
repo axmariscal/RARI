@@ -6,11 +6,12 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        ink: "#172A24",
-        forest: "#245B45",
-        lime: "#C9E5A1",
-        canvas: "#F5F6F1",
-        muted: "#6F7C74"
+        ink: "#2B1424",
+        magenta: "#701A50",
+        "hot-pink": "#F72585",
+        blush: "#FFE1EE",
+        canvas: "#FFF7FA",
+        muted: "#806D78"
       }
     }
   },

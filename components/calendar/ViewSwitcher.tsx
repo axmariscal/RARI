@@ -5,7 +5,7 @@ const views: ScheduleView[] = ["day", "week", "month"];
 
 export function ViewSwitcher({ value, onChange }: { value: ScheduleView; onChange: (view: ScheduleView) => void }) {
   return (
-    <View className="flex-row rounded-full bg-[#E9ECE5] p-1">
+    <View className="flex-row rounded-full bg-[#F4E8EF] p-1">
       {views.map((view) => {
         const selected = value === view;
         return (
@@ -34,9 +34,9 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 }
   },
   selectedText: {
-    color: "#172A24"
+    color: "#2B1424"
   },
   unselectedText: {
-    color: "#6F7C74"
+    color: "#806D78"
   }
 });
