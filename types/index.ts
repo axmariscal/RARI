@@ -26,3 +26,25 @@ export interface LocalData {
   athletes: Athlete[];
   workouts: Workout[];
 }
+
+export type AnnouncementCategory = "practice" | "race" | "general";
+
+/** What a coach writes. */
+export interface AnnouncementDraft {
+  category: AnnouncementCategory;
+  title: string;
+  body: string;
+  /** Local date at the event, YYYY-MM-DD. */
+  event_date: string | null;
+  /** Local 24-hour time at the event, HH:MM. */
+  event_time: string | null;
+  location: string;
+  pinned: boolean;
+}
+
+export interface Announcement extends AnnouncementDraft {
+  id: string;
+  created_at: string;
+  updated_at: string;
+  confirmedAthleteIds: string[];
+}

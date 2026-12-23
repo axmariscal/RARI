@@ -51,14 +51,6 @@ export function sumMileage(workouts: Workout[]): number {
   return workouts.reduce((total, workout) => total + (Number(workout.planned_miles) || 0), 0);
 }
 
-export function mileageBetween(workouts: Workout[], start: string, end: string): number {
-  return sumMileage(workouts.filter((workout) => workout.date >= start && workout.date <= end));
-}
-
 export function formatMiles(miles: number): string {
   return Number.isInteger(miles) ? String(miles) : miles.toFixed(1).replace(/\.0$/, "");
-}
-
-export function moveDate(value: string, amount: number): string {
-  return addDays(value, amount);
 }

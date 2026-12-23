@@ -137,7 +137,7 @@ export function WeeklyTemplateModal({ visible, athleteId, weekStart, onClose, on
               <Text className="text-xs font-medium text-muted">
                 {restDaysPerWeek === 7
                   ? "Full rest week · 0 miles"
-                  : `${weeklyMiles} mi · ${qualityWorkouts} workouts · ${restDaysEnabled ? `${restDays.length} selected rest ${restDays.length === 1 ? "day" : "days"}` : "Automatic rest days"} · Long run ${longRunDay}`}
+                  : `${weeklyMiles} mi · ${qualityWorkouts} workouts · ${restDaysEnabled ? `${restDays.length} selected rest ${restDays.length === 1 ? "day" : "days"}` : "Automatic rest days"} · Long run ${longRunDay === "saturday" ? "Saturday" : "Sunday"}`}
               </Text>
             </View>
           ) : null}

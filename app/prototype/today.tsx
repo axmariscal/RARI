@@ -1,13 +1,12 @@
-// Preview of the real athlete screen with in-memory sample data, so it can be
+// Preview of the real athlete screens with in-memory sample data, so they can be
 // checked without signing in. Nothing is saved. Development builds only.
+// Add ?screen=calendar to see the calendar. The tab bar isn't part of the preview.
 import { useState } from "react";
-import { Redirect } from "expo-router";
-import { AccountSheet } from "@/components/athlete/AccountSheet";
-import { AthleteTraining } from "@/components/athlete/AthleteTraining";
+import { Redirect, useLocalSearchParams } from "expo-router";
+import { AthleteCalendar } from "@/components/athlete/AthleteCalendar";
+import { AthleteToday } from "@/components/athlete/AthleteToday";
 import { addDays, toISODate } from "@/lib/mileage";
-import type { Athlete, Workout, WorkoutActivityType } from "@/types";
-
-const athlete: Athlete = { id: "preview", name: "Maya Chen", avatar_url: null };
+import type { Workout, WorkoutActivityType } from "@/types";
 
 // Indexed by days from today. Index 4 is left open on purpose.
 const samples: ([WorkoutActivityType, number | null, string] | null)[] = [
@@ -32,7 +31,7 @@ function makeWorkouts(): Workout[] {
     const date = addDays(today, offset);
     return [{
       id: date,
-      athlete_id: athlete.id,
+      athlete_id: "preview",
       date,
       activity_type: activity,
       planned_miles: planRemoved ? null : miles,
@@ -45,30 +44,17 @@ function makeWorkouts(): Workout[] {
 
 export default function AthletePreview() {
   const [workouts, setWorkouts] = useState(makeWorkouts);
-  const [accountOpen, setAccountOpen] = useState(false);
+  const { screen } = useLocalSearchParams<{ screen?: string }>();
   if (!__DEV__) return <Redirect href="/" />;
 
+  const Preview = screen === "calendar" ? AthleteCalendar : AthleteToday;
   return (
-    <>
-      <AthleteTraining
-        athlete={athlete}
-        workouts={workouts}
-        error={null}
-        onOpenAccount={() => setAccountOpen(true)}
-        onUpdateCompletion={async (id, completed, miles) => setWorkouts((current) => current.map((workout) => workout.id === id
-          ? { ...workout, completed_at: completed ? new Date().toISOString() : null, actual_miles: completed ? miles : null }
-          : workout))}
-      />
-      <AccountSheet
-        visible={accountOpen}
-        athlete={athlete}
-        uploading={false}
-        error={null}
-        onClose={() => setAccountOpen(false)}
-        onChoosePhoto={() => undefined}
-        onOpenCoachWorkspace={() => setAccountOpen(false)}
-        onSignOut={() => setAccountOpen(false)}
-      />
-    </>
+    <Preview
+      workouts={workouts}
+      error={null}
+      onUpdateCompletion={async (id, completed, miles) => setWorkouts((current) => current.map((workout) => workout.id === id
+        ? { ...workout, completed_at: completed ? new Date().toISOString() : null, actual_miles: completed ? miles : null }
+        : workout))}
+    />
   );
 }

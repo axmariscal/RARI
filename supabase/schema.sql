@@ -439,3 +439,119 @@ create policy "Athletes delete their own avatars"
         and athletes.auth_user_id = (select auth.uid())
     )
   );
+
+-- Team announcements: written by a coach, read by the athletes linked to them.
+
+create table if not exists public.announcements (
+  id uuid primary key default gen_random_uuid(),
+  coach_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  category text not null check (category in ('practice', 'race', 'general')),
+  title text not null check (length(trim(title)) between 1 and 120),
+  body text not null default '' check (length(body) <= 2000),
+  -- Local date and time at the event, so they read the same in every time zone.
+  event_date date,
+  event_time time,
+  location text not null default '' check (length(location) <= 200),
+  pinned boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint announcements_time_needs_date check (event_time is null or event_date is not null)
+);
+
+create table if not exists public.announcement_receipts (
+  announcement_id uuid not null references public.announcements (id) on delete cascade,
+  athlete_id uuid not null references public.athletes (id) on delete cascade,
+  confirmed_at timestamptz not null default now(),
+  primary key (announcement_id, athlete_id)
+);
+
+create index if not exists announcements_coach_created_idx on public.announcements (coach_id, created_at desc);
+create index if not exists announcement_receipts_athlete_idx on public.announcement_receipts (athlete_id);
+
+alter table public.announcements enable row level security;
+alter table public.announcement_receipts enable row level security;
+
+drop policy if exists "Coaches manage their announcements" on public.announcements;
+drop policy if exists "Athletes read their coach's announcements" on public.announcements;
+
+create policy "Coaches manage their announcements"
+  on public.announcements for all
+  to authenticated
+  using (coach_id = (select auth.uid()))
+  with check (coach_id = (select auth.uid()));
+
+create policy "Athletes read their coach's announcements"
+  on public.announcements for select
+  to authenticated
+  using (
+    exists (
+      select 1 from public.athletes
+      where athletes.coach_id = announcements.coach_id
+        and athletes.auth_user_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "Coaches and athletes read their receipts" on public.announcement_receipts;
+drop policy if exists "Athletes confirm their coach's announcements" on public.announcement_receipts;
+
+create policy "Coaches and athletes read their receipts"
+  on public.announcement_receipts for select
+  to authenticated
+  using (
+    exists (
+      select 1 from public.announcements
+      where announcements.id = announcement_receipts.announcement_id
+        and announcements.coach_id = (select auth.uid())
+    )
+    or exists (
+      select 1 from public.athletes
+      where athletes.id = announcement_receipts.athlete_id
+        and athletes.auth_user_id = (select auth.uid())
+    )
+  );
+
+create policy "Athletes confirm their coach's announcements"
+  on public.announcement_receipts for insert
+  to authenticated
+  with check (
+    exists (
+      select 1
+      from public.athletes
+      join public.announcements on announcements.coach_id = athletes.coach_id
+      where athletes.id = announcement_receipts.athlete_id
+        and athletes.auth_user_id = (select auth.uid())
+        and announcements.id = announcement_receipts.announcement_id
+    )
+  );
+
+revoke all on public.announcements from anon, authenticated;
+revoke all on public.announcement_receipts from anon, authenticated;
+grant select, delete on public.announcements to authenticated;
+grant insert (category, title, body, event_date, event_time, location, pinned) on public.announcements to authenticated;
+grant update (category, title, body, event_date, event_time, location, pinned) on public.announcements to authenticated;
+grant select on public.announcement_receipts to authenticated;
+grant insert (announcement_id, athlete_id) on public.announcement_receipts to authenticated;
+
+-- A changed time or place must be confirmed again. Pinning alone doesn't count.
+create or replace function public.reset_announcement_receipts()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if (new.category, new.title, new.body, new.event_date, new.event_time, new.location)
+    is distinct from (old.category, old.title, old.body, old.event_date, old.event_time, old.location) then
+    new.updated_at := now();
+    delete from public.announcement_receipts where announcement_id = old.id;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.reset_announcement_receipts() from public, anon, authenticated;
+
+drop trigger if exists announcement_changes_need_confirmation on public.announcements;
+create trigger announcement_changes_need_confirmation
+  before update on public.announcements
+  for each row execute function public.reset_announcement_receipts();

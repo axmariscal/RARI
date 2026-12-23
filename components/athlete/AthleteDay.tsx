@@ -1,0 +1,77 @@
+import { useState } from "react";
+import { AccessibilityInfo } from "react-native";
+import { RunLogCard } from "@/components/athlete/RunLogCard";
+import { WorkoutSummary } from "@/components/schedule/WorkoutSummary";
+import { ErrorNotice } from "@/components/ui/ErrorNotice";
+import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { LogRunModal } from "@/components/workout/LogRunModal";
+import { formatMiles } from "@/lib/mileage";
+import type { Workout } from "@/types";
+
+export type UpdateCompletion = (workoutId: string, completed: boolean, actualMiles: number | null) => Promise<void>;
+
+interface Props {
+  date: string;
+  today: string;
+  workout?: Workout;
+  onUpdateCompletion: UpdateCompletion;
+}
+
+/** The athlete's view of one day, including logging the run. */
+export function AthleteDay({ date, today, workout, onUpdateCompletion }: Props) {
+  const [editingLog, setEditingLog] = useState(false);
+  const [saving, setSaving] = useState(false);
+  // Tied to its date so the message disappears when the athlete moves on.
+  const [saveError, setSaveError] = useState<{ date: string; message: string } | null>(null);
+  const canComplete = workout?.activity_type === "run" && !workout.completed_at && date <= today;
+
+  const update = async (target: Workout, completed: boolean, miles: number | null) => {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await onUpdateCompletion(target.id, completed, miles);
+      if (completed && !target.completed_at) AccessibilityInfo.announceForAccessibility("Run complete");
+    } catch (caught) {
+      setSaveError({
+        date: target.date,
+        message: caught instanceof Error ? caught.message : "Your run wasn’t saved. Check your connection and try again."
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <ErrorNotice message={saveError?.date === date ? saveError.message : null} />
+      {workout?.completed_at ? (
+        <RunLogCard
+          workout={workout}
+          saving={saving}
+          onChangeMiles={(miles) => void update(workout, true, miles)}
+          onEdit={() => setEditingLog(true)}
+          onUndo={() => void update(workout, false, null)}
+        />
+      ) : null}
+      <WorkoutSummary
+        workout={workout}
+        emptyMessage="This day is open. Ask your coach if you’re unsure what to do."
+        action={canComplete && workout ? (
+          <PrimaryButton
+            disabled={saving}
+            label={saving ? "Saving…" : `Mark ${formatMiles(workout.planned_miles ?? 0)} mi complete`}
+            onPress={() => void update(workout, true, workout.planned_miles)}
+          />
+        ) : undefined}
+      />
+      {workout?.activity_type === "run" ? (
+        <LogRunModal
+          visible={editingLog}
+          workout={workout}
+          onClose={() => setEditingLog(false)}
+          onSave={(completed, actualMiles) => onUpdateCompletion(workout.id, completed, actualMiles)}
+        />
+      ) : null}
+    </>
+  );
+}

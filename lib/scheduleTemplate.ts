@@ -117,8 +117,18 @@ export function generateWeeklyTemplate({
     : Math.min(weeklyMiles - (sortedDays.length - 1), Math.max(1, Math.round(weeklyMiles * 0.25)));
   const milesByDay = Array.from({ length: sortedDays.length }, () => 0);
   milesByDay[longRunPosition] = longRunMiles;
-  const otherPositions = sortedDays.map((_, index) => index).filter((index) => index !== longRunPosition);
-  const remainingMiles = weeklyMiles - longRunMiles;
+  let otherPositions = sortedDays.map((_, index) => index).filter((index) => index !== longRunPosition);
+  let remainingMiles = weeklyMiles - longRunMiles;
+  const mediumRunPosition = sortedDays.findIndex((day) => runDays.get(day) === "medium");
+  if (mediumRunPosition !== -1) {
+    // About 25% above an even share, so it is never shorter than the other weekday
+    // runs. It stays within the long run whenever the number of run days allows.
+    const evenShare = remainingMiles / otherPositions.length;
+    const mediumRunMiles = Math.max(Math.ceil(evenShare), Math.min(longRunMiles, Math.round(evenShare * 1.25)));
+    milesByDay[mediumRunPosition] = mediumRunMiles;
+    remainingMiles -= mediumRunMiles;
+    otherPositions = otherPositions.filter((position) => position !== mediumRunPosition);
+  }
   if (otherPositions.length > 0) {
     const evenShare = Math.floor(remainingMiles / otherPositions.length);
     let remainder = remainingMiles - evenShare * otherPositions.length;

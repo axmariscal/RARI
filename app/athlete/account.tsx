@@ -1,0 +1,49 @@
+import { useState } from "react";
+import * as ImagePicker from "expo-image-picker";
+import { AccountScreen } from "@/components/account/AccountScreen";
+import { AthleteAvatar } from "@/components/roster/AthleteAvatar";
+import { useAppData } from "@/lib/AppContext";
+
+export default function AthleteAccount() {
+  const { athleteProfile, session, updateAvatar } = useAppData();
+  const [uploading, setUploading] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  if (!athleteProfile) return null;
+
+  const choosePhoto = async () => {
+    setPhotoError(null);
+    setUploading(true);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 1
+      });
+      if (result.canceled) return;
+
+      const asset = result.assets[0];
+      if (!asset) throw new Error("No photo was selected.");
+      await updateAvatar(athleteProfile.id, asset.uri, asset.width, asset.height);
+    } catch (caught) {
+      setPhotoError(caught instanceof Error ? caught.message : "Unable to update your photo.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <AccountScreen
+      name={athleteProfile.name}
+      detail={session?.user.email}
+      avatar={<AthleteAvatar athlete={athleteProfile} className="h-16 w-16" textClassName="text-xl" />}
+      photo={{
+        label: uploading ? "Saving photo…" : athleteProfile.avatar_url ? "Change profile photo" : "Add a profile photo",
+        disabled: uploading,
+        error: photoError,
+        onPress: () => void choosePhoto()
+      }}
+      otherRole="coach"
+    />
+  );
+}

@@ -33,7 +33,7 @@ export function MonthView({ dates, workouts, selectedDate, onSelectDate }: Props
                   disabled={!date}
                   onPress={() => date && onSelectDate(date)}
                   accessibilityRole={date ? "button" : undefined}
-                  accessibilityLabel={date ? `${date}${workout ? `, ${workout.activity_type === "run" ? workout.planned_miles === null ? "completed run" : `${formatMiles(workout.planned_miles)} miles` : getActivityLabel(workout.activity_type)}` : ", no workout planned"}${workout?.notes ? ", notes available" : ""}` : undefined}
+                  accessibilityLabel={date ? `${date}${workout ? `, ${workout.activity_type === "run" ? workout.planned_miles === null ? "completed run" : `${formatMiles(workout.planned_miles)} miles${workout.completed_at ? ", completed" : ""}` : getActivityLabel(workout.activity_type)}` : ", no workout planned"}${workout?.notes ? ", notes available" : ""}` : undefined}
                   style={styles.dayCell}
                 >
                   {date ? (
@@ -43,7 +43,7 @@ export function MonthView({ dates, workouts, selectedDate, onSelectDate }: Props
                         <View style={[styles.mileagePill, selected ? styles.selectedMileage : styles.mileage]}>
                           <Text className="text-[10px] font-bold sm:text-xs" style={selected ? styles.selectedText : styles.mileageText}>
                             {workout.activity_type === "run"
-                              ? workout.planned_miles === null ? "✓" : `${formatMiles(workout.planned_miles)} mi`
+                              ? workout.planned_miles === null ? "✓" : workout.completed_at ? `✓ ${formatMiles(workout.planned_miles)}` : `${formatMiles(workout.planned_miles)} mi`
                               : workout.activity_type === "rest" ? "Rest" : "XT"}
                           </Text>
                         </View>
@@ -60,6 +60,7 @@ export function MonthView({ dates, workouts, selectedDate, onSelectDate }: Props
       <View className="mt-4 flex-row items-center gap-2">
         <View className="h-1.5 w-1.5 rounded-full bg-magenta" />
         <Text className="text-xs text-muted">Notes added</Text>
+        <Text className="ml-3 text-xs text-muted"><Text className="font-bold text-magenta">✓</Text> Completed</Text>
       </View>
     </View>
   );

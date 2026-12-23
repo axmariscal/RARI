@@ -1,3 +1,10 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Web only: fits every tab on phone-width screens. */
+@media (max-width: 480px) {
+  [role="tablist"][aria-label="Main"] > button {
+    padding: 0 10px;
+  }
+}

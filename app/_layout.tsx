@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { AppState, Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppProvider } from "@/lib/AppContext";
+import { MessagesProvider } from "@/lib/MessagesContext";
 import { supabase } from "@/lib/supabase";
 
 export default function RootLayout() {
@@ -33,8 +34,10 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AppProvider>
-        <StatusBar style="dark" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#FFF7FA" } }} />
+        <MessagesProvider>
+          <StatusBar style="dark" />
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#FFF7FA" } }} />
+        </MessagesProvider>
       </AppProvider>
     </SafeAreaProvider>
   );

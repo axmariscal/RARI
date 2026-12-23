@@ -213,7 +213,7 @@ export function WorkoutDayPicker({
             onCustomCountChange(String(customCount));
             setWorkoutCount(customCount as QualityWorkoutCount, "custom", selectedDays.slice(0, customCount));
           }}
-          className={`flex-1 items-center rounded-2xl border px-2 py-3 ${countMode === "custom" ? "border-magenta bg-[#FFF0F7]" : "border-[#EBDCE5] bg-white"}`}
+          className={`items-center rounded-2xl border px-4 py-3 ${countMode === "custom" ? "border-magenta bg-[#FFF0F7]" : "border-[#EBDCE5] bg-white"}`}
         >
           <Text className={`font-semibold ${countMode === "custom" ? "text-magenta" : "text-ink"}`}>Custom</Text>
         </Pressable>

@@ -30,6 +30,7 @@ interface AppContextValue {
   setActiveRole: (role: AccountRole) => Promise<void>;
   redeemAthleteInvite: (code: string) => Promise<void>;
   signOut: () => Promise<void>;
+  refresh?: () => Promise<void>;
   createAthlete: (name: string) => Promise<void>;
   createAthleteInvite: (athleteId: string) => Promise<string>;
   updateAvatar: (athleteId: string, uri: string, width: number, height: number) => Promise<void>;
@@ -106,6 +107,8 @@ function makeMonthlyDemoWorkouts(athletes: Athlete[], referenceDate: string): Wo
       if (workoutIndex === -1) continue;
 
       const isoDate = toISODate(workoutDate);
+      // Leave the second athlete's recent runs unlogged so the demo shows both states.
+      const completed = isoDate < referenceDate && !(athleteIndex === 1 && isoDate >= addDays(referenceDate, -7));
       workouts.push({
         id: `demo-${athlete.id}-${isoDate}`,
         athlete_id: athlete.id,
@@ -113,8 +116,8 @@ function makeMonthlyDemoWorkouts(athletes: Athlete[], referenceDate: string): Wo
         activity_type: "run",
         planned_miles: schedule.miles[workoutIndex],
         notes: notes[workoutIndex],
-        actual_miles: null,
-        completed_at: null
+        actual_miles: completed ? schedule.miles[workoutIndex] : null,
+        completed_at: completed ? `${isoDate}T15:00:00.000Z` : null
       });
     }
   });
@@ -165,13 +168,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [accountRoles, setAccountRoles] = useState<AccountRole[]>(["coach"]);
   const [activeRole, setActiveRoleState] = useState<AccountRole>("coach");
   const optimisticWorkoutId = useRef(0);
+  const loadedUserId = useRef<string | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadSupabaseData = useCallback(async (userId: string) => {
+  const loadSupabaseData = useCallback(async (userId: string, showLoading = true) => {
     if (!supabase) return;
-    setLoading(true);
+    if (showLoading) setLoading(true);
     setError(null);
     try {
       const [pendingInvite, pendingRole, savedRole, initialRoleResult] = await Promise.all([
@@ -244,6 +248,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setAthleteWorkouts(normalizeWorkouts(athleteWorkoutsResult.data));
       await AsyncStorage.setItem(`${ACTIVE_ACCOUNT_ROLE_KEY}${userId}`, requestedRole);
       await AsyncStorage.removeItem(PENDING_ACCOUNT_ROLE_KEY);
+      loadedUserId.current = userId;
     } finally {
       setLoading(false);
     }
@@ -284,13 +289,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (event === "INITIAL_SESSION") return;
         setSession(nextSession);
         if (nextSession) {
+          // Token refreshes and returning to a browser tab also land here. Only a
+          // new sign-in shows the spinner, which would otherwise reset navigation.
+          const isNewSignIn = loadedUserId.current !== nextSession.user.id;
+          if (isNewSignIn) setLoading(true);
           setTimeout(() => {
-            void loadSupabaseData(nextSession.user.id).catch((caught: unknown) => {
+            void loadSupabaseData(nextSession.user.id, isNewSignIn).catch((caught: unknown) => {
               setError(caught instanceof Error ? caught.message : "Unable to load your coaching data.");
               setLoading(false);
             });
           }, 0);
         } else {
+          loadedUserId.current = null;
           setAthletes([]);
           setWorkouts([]);
           setAthleteWorkouts([]);
@@ -358,6 +368,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const { error: authError } = await supabase.auth.signOut();
     if (authError) throw authError;
   }, []);
+
+  // Reloads without the full-screen spinner, so the current screen keeps its state.
+  const refresh = useCallback(async () => {
+    if (!session) return;
+    try {
+      await loadSupabaseData(session.user.id, false);
+    } catch {
+      setError("Couldn’t refresh. Check your connection and try again.");
+    }
+  }, [loadSupabaseData, session]);
 
   const createAthlete = useCallback(async (name: string) => {
     if (supabase && session) {
@@ -671,6 +691,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setActiveRole,
     redeemAthleteInvite,
     signOut,
+    refresh: session ? refresh : undefined,
     createAthlete,
     createAthleteInvite,
     updateAvatar,
@@ -679,7 +700,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     updateWorkoutCompletion,
     replaceWeekWorkouts,
     replaceScheduleRange
-  }), [athletes, workouts, athleteProfile, athleteWorkouts, accountRoles, activeRole, session, loading, error, signIn, signUp, setActiveRole, redeemAthleteInvite, signOut, createAthlete, createAthleteInvite, updateAvatar, saveWorkout, removeWorkout, updateWorkoutCompletion, replaceWeekWorkouts, replaceScheduleRange]);
+  }), [athletes, workouts, athleteProfile, athleteWorkouts, accountRoles, activeRole, session, loading, error, signIn, signUp, setActiveRole, redeemAthleteInvite, signOut, refresh, createAthlete, createAthleteInvite, updateAvatar, saveWorkout, removeWorkout, updateWorkoutCompletion, replaceWeekWorkouts, replaceScheduleRange]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
