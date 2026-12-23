@@ -1,6 +1,7 @@
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import type { Workout } from "@/types";
 import { formatMiles, fromISODate, mileageBetween } from "@/lib/mileage";
+import { getActivityLabel, hasWorkoutPlan } from "@/lib/workout";
 
 export type WeekLayout = "list" | "columns";
 
@@ -56,6 +57,7 @@ function WeekDayCard({ date, workout, layout, onPress }: {
 }) {
   const dateObj = fromISODate(date);
   const dayLabel = dateObj.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+  const planned = workout ? hasWorkoutPlan(workout) : false;
 
   if (layout === "columns") {
     return (
@@ -67,13 +69,26 @@ function WeekDayCard({ date, workout, layout, onPress }: {
       >
         <Text className="text-xs font-semibold uppercase text-muted">{dateObj.toLocaleDateString(undefined, { weekday: "short" })}</Text>
         <Text className="text-lg font-bold text-ink">{dateObj.getDate()}</Text>
-        {workout ? (
+        {workout && planned ? (
           <>
-            <Text className="mt-3 font-bold text-ink">{formatMiles(workout.planned_miles)} mi</Text>
+            {workout.activity_type === "run" ? (
+              <Text className="mt-3 font-bold text-ink">{formatMiles(workout.planned_miles ?? 0)} mi</Text>
+            ) : (
+              <Text className="mt-3 font-bold text-ink">{getActivityLabel(workout.activity_type)}</Text>
+            )}
             <Text numberOfLines={4} className="mt-1 text-xs leading-4 text-muted">{workout.notes || "No notes added yet."}</Text>
+            {workout.completed_at ? (
+              <Text className="mt-2 text-xs font-semibold text-magenta">
+                Complete{workout.actual_miles !== null ? ` · ${formatMiles(workout.actual_miles)} actual mi` : ""}
+              </Text>
+            ) : null}
           </>
+        ) : workout ? (
+          <Text className="mt-3 text-xs font-medium text-magenta">
+            Completed run{workout.actual_miles !== null ? ` · ${formatMiles(workout.actual_miles)} mi` : ""}
+          </Text>
         ) : (
-          <Text className="mt-3 text-xs font-medium text-muted">Rest day<Text className="text-magenta"> · Plan</Text></Text>
+          <Text className="mt-3 text-xs font-medium text-muted">No workout planned<Text className="text-magenta"> · Plan</Text></Text>
         )}
       </Pressable>
     );
@@ -92,13 +107,26 @@ function WeekDayCard({ date, workout, layout, onPress }: {
       </View>
       <View className="h-10 w-px bg-[#F0E2EA]" />
       <View className="min-w-0 flex-1">
-        {workout ? (
+        {workout && planned ? (
           <>
-            <Text className="font-bold text-ink">{formatMiles(workout.planned_miles)} miles</Text>
+            {workout.activity_type === "run" ? (
+              <Text className="font-bold text-ink">{formatMiles(workout.planned_miles ?? 0)} miles</Text>
+            ) : (
+              <Text className="font-bold text-ink">{getActivityLabel(workout.activity_type)}</Text>
+            )}
             <Text numberOfLines={2} className="mt-1 text-sm leading-5 text-muted">{workout.notes || "No notes added yet."}</Text>
+            {workout.completed_at ? (
+              <Text className="mt-1 text-xs font-semibold text-magenta">
+                Complete{workout.actual_miles !== null ? ` · ${formatMiles(workout.actual_miles)} actual mi` : ""}
+              </Text>
+            ) : null}
           </>
+        ) : workout ? (
+          <Text className="text-sm font-semibold text-magenta">
+            Completed run{workout.actual_miles !== null ? ` · ${formatMiles(workout.actual_miles)} mi` : ""}
+          </Text>
         ) : (
-          <Text className="text-sm font-medium text-muted">Rest day <Text className="text-magenta">· Plan workout</Text></Text>
+          <Text className="text-sm font-medium text-muted">No workout planned <Text className="text-magenta">· Plan workout</Text></Text>
         )}
       </View>
       <Text className="text-xl text-muted">›</Text>
@@ -119,7 +147,7 @@ export function WeekView({ dates, workouts, onSelectDate, layout, onLayoutChange
     <View>
       <View className="mb-4 flex-row items-center justify-between rounded-3xl bg-magenta px-5 py-5">
         <View>
-          <Text className="text-sm font-medium text-white/75">Weekly mileage</Text>
+          <Text className="text-sm font-medium text-white/75">Planned this week</Text>
           <Text className="mt-1 text-3xl font-bold text-white">{formatMiles(total)} <Text className="text-base font-medium text-white/75">mi</Text></Text>
         </View>
         <View className="h-12 w-12 items-center justify-center rounded-full bg-white/15">

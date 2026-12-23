@@ -8,23 +8,29 @@ import { ViewSwitcher } from "@/components/calendar/ViewSwitcher";
 import { WeekView, type WeekLayout } from "@/components/calendar/WeekView";
 import { InviteAthleteModal } from "@/components/roster/InviteAthleteModal";
 import { EditWorkoutModal } from "@/components/workout/EditWorkoutModal";
+import { MonthlyTemplateModal } from "@/components/workout/MonthlyTemplateModal";
+import { WeeklyTemplateModal } from "@/components/workout/WeeklyTemplateModal";
 import { useAppData } from "@/lib/AppContext";
 import { formatMiles, fromISODate, getMonthDates, getWeekDates, mileageBetween, moveDate, toISODate } from "@/lib/mileage";
-import type { ScheduleView } from "@/types";
+import { hasWorkoutPlan } from "@/lib/workout";
+import type { ScheduleView, WorkoutActivityType } from "@/types";
 
 export default function AthleteScheduleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { athletes, workouts, athleteProfile, activeRole, loading, session, demoMode, createAthleteInvite, saveWorkout } = useAppData();
+  const { athletes, workouts, athleteProfile, activeRole, loading, session, demoMode, createAthleteInvite, saveWorkout, removeWorkout, replaceWeekWorkouts, replaceScheduleRange } = useAppData();
   const [view, setView] = useState<ScheduleView>("week");
   const [weekLayout, setWeekLayout] = useState<WeekLayout>("list");
   const [selectedDate, setSelectedDate] = useState(toISODate(new Date()));
   const [editing, setEditing] = useState(false);
   const [inviting, setInviting] = useState(false);
+  const [buildingWeek, setBuildingWeek] = useState(false);
+  const [buildingMonth, setBuildingMonth] = useState(false);
   const athlete = athletes.find((item) => item.id === id);
   const athleteWorkouts = useMemo(() => workouts.filter((workout) => workout.athlete_id === id), [workouts, id]);
   const weekDates = getWeekDates(selectedDate);
   const monthDates = getMonthDates(selectedDate);
   const visibleWorkouts = athleteWorkouts;
+  const plannedWorkoutCount = athleteWorkouts.filter((item) => hasWorkoutPlan(item) && item.activity_type !== "rest").length;
 
   useEffect(() => {
     if (!loading && !demoMode && !session) router.replace("/");
@@ -70,12 +76,15 @@ export default function AthleteScheduleScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: "#FFF7FA", overflow: Platform.OS === "web" ? "scroll" : "visible" }}>
       <ScrollView style={{ flex: 1 }} contentContainerClassName="mx-auto w-full max-w-5xl px-5 pb-12 pt-4 sm:px-8 sm:pt-8">
         <View className="flex-row items-center justify-between">
-          <Pressable onPress={() => router.back()} className="flex-row items-center gap-2 rounded-full border border-[#EBDCE5] bg-white px-4 py-2.5">
+          <Pressable onPress={() => {
+            if (router.canGoBack()) router.back();
+            else router.replace("/");
+          }} className="flex-row items-center gap-2 rounded-full border border-[#EBDCE5] bg-white px-4 py-2.5">
             <Text className="text-lg text-magenta">‹</Text>
             <Text className="text-sm font-semibold text-ink">Roster</Text>
           </Pressable>
           <View className="flex-row items-center gap-2">
-            <Text className="text-sm font-semibold text-muted">{athleteWorkouts.length} planned {athleteWorkouts.length === 1 ? "workout" : "workouts"}</Text>
+            <Text className="text-sm font-semibold text-muted">{plannedWorkoutCount} planned {plannedWorkoutCount === 1 ? "activity" : "activities"}</Text>
             {!demoMode && session && !athlete.auth_user_id ? (
               <Pressable onPress={() => setInviting(true)} className="rounded-full bg-magenta px-4 py-2.5">
                 <Text className="text-sm font-semibold text-white">Invite athlete</Text>
@@ -120,10 +129,20 @@ export default function AthleteScheduleScreen() {
           />
         ) : null}
         {view === "week" ? (
-          <WeekView dates={weekDates} workouts={visibleWorkouts} onSelectDate={openWorkoutEditor} layout={weekLayout} onLayoutChange={setWeekLayout} />
+          <View>
+            <Pressable onPress={() => setBuildingWeek(true)} className="mb-4 h-12 flex-row items-center justify-center gap-2 rounded-full bg-magenta">
+              <Text className="text-lg text-white">✦</Text>
+              <Text className="font-semibold text-white">Build this week from a template</Text>
+            </Pressable>
+            <WeekView dates={weekDates} workouts={visibleWorkouts} onSelectDate={openWorkoutEditor} layout={weekLayout} onLayoutChange={setWeekLayout} />
+          </View>
         ) : null}
         {view === "month" ? (
           <View>
+            <Pressable onPress={() => setBuildingMonth(true)} className="mb-4 h-12 flex-row items-center justify-center gap-2 rounded-full bg-magenta">
+              <Text className="text-lg text-white">✦</Text>
+              <Text className="font-semibold text-white">Build a month from a template</Text>
+            </Pressable>
             <MonthView dates={monthDates} workouts={visibleWorkouts} selectedDate={selectedDate} onSelectDate={(date) => { setSelectedDate(date); setView("day"); }} />
             <View className="mt-4 rounded-2xl bg-white px-5 py-4">
               <Text className="text-sm font-medium text-muted">Planned this month</Text>
@@ -137,7 +156,22 @@ export default function AthleteScheduleScreen() {
         dateLabel={fromISODate(selectedDate).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
         workout={workout}
         onClose={() => setEditing(false)}
-        onSave={(miles, notes) => saveWorkout(athlete.id, selectedDate, miles, notes)}
+        onSave={(activityType: WorkoutActivityType, miles, notes) => saveWorkout(athlete.id, selectedDate, activityType, miles, notes)}
+        onRemove={() => removeWorkout(athlete.id, selectedDate)}
+      />
+      <WeeklyTemplateModal
+        visible={buildingWeek}
+        athleteId={athlete.id}
+        weekStart={weekDates[0]}
+        onClose={() => setBuildingWeek(false)}
+        onApply={(plannedWorkouts) => replaceWeekWorkouts(athlete.id, weekDates[0], plannedWorkouts)}
+      />
+      <MonthlyTemplateModal
+        visible={buildingMonth}
+        athleteId={athlete.id}
+        selectedDate={selectedDate}
+        onClose={() => setBuildingMonth(false)}
+        onApply={(rangeStart, rangeEnd, plannedWorkouts) => replaceScheduleRange(athlete.id, rangeStart, rangeEnd, plannedWorkouts)}
       />
       <InviteAthleteModal
         visible={inviting}

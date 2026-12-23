@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
 function RariMark({ size, fontLoaded }: { size: number; fontLoaded: boolean }) {
   return (
     <Text
-      accessibilityLabel="Rari"
+      accessibilityLabel="rari running"
       style={{
         color: "#FFFFFF",
         fontFamily: fontLoaded ? "RariGaramondMark" : "Georgia",

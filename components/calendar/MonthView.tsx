@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { fromISODate, formatMiles } from "@/lib/mileage";
 import type { Workout } from "@/types";
+import { getActivityLabel } from "@/lib/workout";
 
 const weekdays = ["M", "T", "W", "T", "F", "S", "S"];
 
@@ -32,7 +33,7 @@ export function MonthView({ dates, workouts, selectedDate, onSelectDate }: Props
                   disabled={!date}
                   onPress={() => date && onSelectDate(date)}
                   accessibilityRole={date ? "button" : undefined}
-                  accessibilityLabel={date ? `${date}${workout ? `, ${formatMiles(workout.planned_miles)} miles` : ""}${workout?.notes ? ", notes available" : ""}` : undefined}
+                  accessibilityLabel={date ? `${date}${workout ? `, ${workout.activity_type === "run" ? workout.planned_miles === null ? "completed run" : `${formatMiles(workout.planned_miles)} miles` : getActivityLabel(workout.activity_type)}` : ", no workout planned"}${workout?.notes ? ", notes available" : ""}` : undefined}
                   style={styles.dayCell}
                 >
                   {date ? (
@@ -40,7 +41,11 @@ export function MonthView({ dates, workouts, selectedDate, onSelectDate }: Props
                       <Text className="text-sm font-medium" style={selected ? styles.selectedText : styles.dayText}>{dayNumber}</Text>
                       {workout ? (
                         <View style={[styles.mileagePill, selected ? styles.selectedMileage : styles.mileage]}>
-                          <Text className="text-[10px] font-bold sm:text-xs" style={selected ? styles.selectedText : styles.mileageText}>{formatMiles(workout.planned_miles)} mi</Text>
+                          <Text className="text-[10px] font-bold sm:text-xs" style={selected ? styles.selectedText : styles.mileageText}>
+                            {workout.activity_type === "run"
+                              ? workout.planned_miles === null ? "✓" : `${formatMiles(workout.planned_miles)} mi`
+                              : workout.activity_type === "rest" ? "Rest" : "XT"}
+                          </Text>
                         </View>
                       ) : null}
                       {workout?.notes ? <View style={[styles.noteDot, selected ? styles.selectedNoteDot : undefined]} /> : null}

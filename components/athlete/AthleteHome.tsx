@@ -5,17 +5,20 @@ import * as ImagePicker from "expo-image-picker";
 import { AthleteAvatar } from "@/components/roster/AthleteAvatar";
 import { MonthView } from "@/components/calendar/MonthView";
 import { ViewSwitcher } from "@/components/calendar/ViewSwitcher";
+import { LogRunModal } from "@/components/workout/LogRunModal";
 import { useAppData } from "@/lib/AppContext";
 import { addDays, formatMiles, fromISODate, getMonthDates, getWeekDates, mileageBetween, moveDate, toISODate } from "@/lib/mileage";
+import { getActivityLabel } from "@/lib/workout";
 import type { ScheduleView } from "@/types";
 
 export function AthleteHome() {
-  const { athleteProfile, athleteWorkouts, accountRoles, setActiveRole, loading, error, signOut, updateAvatar } = useAppData();
-  const [view, setView] = useState<ScheduleView>("week");
+  const { athleteProfile, athleteWorkouts, accountRoles, setActiveRole, loading, error, signOut, updateAvatar, updateWorkoutCompletion } = useAppData();
+  const [view, setView] = useState<ScheduleView>("day");
   const [selectedDate, setSelectedDate] = useState(toISODate(new Date()));
   const [uploading, setUploading] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [accountError, setAccountError] = useState<string | null>(null);
+  const [loggingRun, setLoggingRun] = useState(false);
 
   const weekDates = getWeekDates(selectedDate);
   const monthDates = getMonthDates(selectedDate);
@@ -101,7 +104,7 @@ export function AthleteHome() {
           <Text accessibilityRole="alert" className="mt-3 text-sm text-red-700">{photoError ?? error}</Text>
         ) : null}
         <Text className="mt-8 text-3xl font-bold text-ink">Your training</Text>
-        <Text className="mt-1 text-sm text-muted">Your coach's planned runs and notes.</Text>
+        <Text className="mt-1 text-sm text-muted">Your coach's planned activities and notes.</Text>
 
         <View className="mt-6 flex-row justify-between gap-3 sm:items-center">
           <ViewSwitcher value={view} onChange={setView} />
@@ -122,7 +125,7 @@ export function AthleteHome() {
         {view === "week" ? (
           <>
             <View className="mb-4 rounded-3xl bg-magenta px-5 py-5">
-              <Text className="text-sm font-medium text-white/75">Weekly mileage</Text>
+              <Text className="text-sm font-medium text-white/75">Planned this week</Text>
               <Text className="mt-1 text-3xl font-bold text-white">{formatMiles(weeklyTotal)} <Text className="text-base font-medium text-white/75">mi</Text></Text>
             </View>
             <View className="gap-2">
@@ -139,10 +142,21 @@ export function AthleteHome() {
                     <View className="min-w-0 flex-1">
                       {workout ? (
                         <>
-                          <Text className="font-bold text-ink">{formatMiles(workout.planned_miles)} miles</Text>
+                          <Text className="font-bold text-ink">
+                            {workout.activity_type === "run"
+                              ? workout.planned_miles === null
+                                ? "Completed run"
+                                : `${formatMiles(workout.planned_miles)} miles`
+                              : getActivityLabel(workout.activity_type)}
+                          </Text>
+                          {workout.completed_at ? (
+                            <Text className="mt-1 text-xs font-semibold text-magenta">
+                              Complete{workout.actual_miles !== null ? ` · ${formatMiles(workout.actual_miles)} actual mi` : ""}
+                            </Text>
+                          ) : null}
                           <Text numberOfLines={2} className="mt-1 text-sm leading-5 text-muted">{workout.notes || "No notes added yet."}</Text>
                         </>
-                      ) : <Text className="text-sm font-medium text-muted">Rest day</Text>}
+                      ) : <Text className="text-sm font-medium text-muted">No workout planned</Text>}
                     </View>
                   </View>
                 );
@@ -155,14 +169,26 @@ export function AthleteHome() {
           <View className="min-h-[240px] rounded-3xl border border-[#F0E2EA] bg-white p-6">
             {selectedWorkout ? (
               <>
-                <Text className="text-sm font-semibold uppercase tracking-wide text-muted">Workout notes</Text>
-                <Text className="mt-2 text-xl font-bold text-ink">{formatMiles(selectedWorkout.planned_miles)} miles</Text>
+                <Text className="text-sm font-semibold uppercase tracking-wide text-muted">
+                  {selectedWorkout.completed_at ? "Completed run" : getActivityLabel(selectedWorkout.activity_type)}
+                </Text>
+                {selectedWorkout.planned_miles !== null ? (
+                  <Text className="mt-2 text-xl font-bold text-ink">{formatMiles(selectedWorkout.planned_miles)} planned miles</Text>
+                ) : null}
+                {selectedWorkout.actual_miles !== null ? (
+                  <Text className="mt-2 text-sm font-semibold text-magenta">{formatMiles(selectedWorkout.actual_miles)} actual miles</Text>
+                ) : null}
                 <Text className="mt-4 text-base leading-7 text-ink">{selectedWorkout.notes || "No notes added yet."}</Text>
+                {selectedWorkout.activity_type === "run" && (selectedWorkout.planned_miles !== null || selectedWorkout.completed_at !== null) ? (
+                  <Pressable onPress={() => setLoggingRun(true)} className="mt-6 h-12 items-center justify-center rounded-full bg-magenta">
+                    <Text className="font-semibold text-white">{selectedWorkout.completed_at ? "Update run log" : "Mark run complete"}</Text>
+                  </Pressable>
+                ) : null}
               </>
             ) : (
               <View className="flex-1 items-center justify-center py-10">
                 <Text className="text-lg font-bold text-ink">Nothing planned yet</Text>
-                <Text className="mt-2 text-sm text-muted">Enjoy a rest day or check with your coach.</Text>
+                <Text className="mt-2 text-sm text-muted">This day is open; ask your coach if you’re unsure what to do.</Text>
               </View>
             )}
           </View>
@@ -186,6 +212,14 @@ export function AthleteHome() {
           </>
         ) : null}
       </ScrollView>
+      {selectedWorkout?.activity_type === "run" ? (
+        <LogRunModal
+          visible={loggingRun}
+          workout={selectedWorkout}
+          onClose={() => setLoggingRun(false)}
+          onSave={(completed, actualMiles) => updateWorkoutCompletion(selectedWorkout.id, completed, actualMiles)}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }

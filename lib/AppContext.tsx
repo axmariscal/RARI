@@ -2,8 +2,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
 import type { Session } from "@supabase/supabase-js";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import type { AccountRole, Athlete, LocalData, Workout } from "@/types";
-import { toISODate } from "@/lib/mileage";
+import type { AccountRole, Athlete, LocalData, Workout, WorkoutActivityType } from "@/types";
+import { addDays, toISODate } from "@/lib/mileage";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { uploadCompressedAvatar } from "@/lib/avatarStorage";
 
@@ -33,10 +33,42 @@ interface AppContextValue {
   createAthlete: (name: string) => Promise<void>;
   createAthleteInvite: (athleteId: string) => Promise<string>;
   updateAvatar: (athleteId: string, uri: string, width: number, height: number) => Promise<void>;
-  saveWorkout: (athleteId: string, date: string, plannedMiles: number, notes: string) => Promise<void>;
+  saveWorkout: (athleteId: string, date: string, activityType: WorkoutActivityType, plannedMiles: number | null, notes: string) => Promise<void>;
+  removeWorkout: (athleteId: string, date: string) => Promise<void>;
+  updateWorkoutCompletion: (workoutId: string, completed: boolean, actualMiles: number | null) => Promise<void>;
+  replaceWeekWorkouts: (athleteId: string, weekStart: string, plannedWorkouts: Workout[]) => Promise<void>;
+  replaceScheduleRange: (athleteId: string, rangeStart: string, rangeEnd: string, plannedWorkouts: Workout[]) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
+
+function normalizeWorkout(workout: {
+  id: string;
+  athlete_id: string;
+  date: string;
+  activity_type?: string | null;
+  planned_miles?: number | string | null;
+  notes?: string | null;
+  actual_miles?: number | string | null;
+  completed_at?: string | null;
+}): Workout {
+  const legacyMiles = workout.planned_miles == null ? null : Number(workout.planned_miles);
+  const activityType = workout.activity_type ?? (legacyMiles === null || legacyMiles === 0 ? "rest" : "run");
+  if (activityType !== "run" && activityType !== "rest" && activityType !== "cross_training") {
+    throw new Error(`Workout ${workout.id} has an unsupported activity type.`);
+  }
+  const normalizedType = activityType === "run" && legacyMiles === 0 ? "rest" : activityType;
+  return {
+    id: workout.id,
+    athlete_id: workout.athlete_id,
+    date: workout.date,
+    activity_type: normalizedType,
+    planned_miles: normalizedType === "run" ? legacyMiles : null,
+    notes: workout.notes ?? "",
+    actual_miles: workout.actual_miles == null ? null : Number(workout.actual_miles),
+    completed_at: workout.completed_at ?? null
+  };
+}
 
 function makeDemoData(): LocalData {
   const today = toISODate(new Date());
@@ -78,8 +110,11 @@ function makeMonthlyDemoWorkouts(athletes: Athlete[], referenceDate: string): Wo
         id: `demo-${athlete.id}-${isoDate}`,
         athlete_id: athlete.id,
         date: isoDate,
+        activity_type: "run",
         planned_miles: schedule.miles[workoutIndex],
-        notes: notes[workoutIndex]
+        notes: notes[workoutIndex],
+        actual_miles: null,
+        completed_at: null
       });
     }
   });
@@ -109,6 +144,7 @@ async function loadDemoData(): Promise<LocalData> {
   }
 
   const data = parsed as LocalData;
+  data.workouts = data.workouts.map((workout) => normalizeWorkout(workout));
   const seedVersion = await AsyncStorage.getItem(DEMO_SEED_VERSION_KEY);
   if (seedVersion === DEMO_SEED_VERSION) return data;
 
@@ -190,20 +226,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       const [coachWorkoutsResult, athleteWorkoutsResult] = await Promise.all([
         roles.has("coach") && coachAthletesResult.data?.length
-          ? supabase.from("workouts").select("id, athlete_id, date, planned_miles, notes").in("athlete_id", coachAthletesResult.data.map((athlete) => athlete.id)).order("date")
+          ? supabase.from("workouts").select("id, athlete_id, date, activity_type, planned_miles, notes, actual_miles, completed_at").in("athlete_id", coachAthletesResult.data.map((athlete) => athlete.id)).order("date")
           : Promise.resolve({ data: [], error: null }),
         profile
-          ? supabase.from("workouts").select("id, athlete_id, date, planned_miles, notes").eq("athlete_id", profile.id).order("date")
+          ? supabase.from("workouts").select("id, athlete_id, date, activity_type, planned_miles, notes, actual_miles, completed_at").eq("athlete_id", profile.id).order("date")
           : Promise.resolve({ data: [], error: null })
       ]);
       if (coachWorkoutsResult.error) throw coachWorkoutsResult.error;
       if (athleteWorkoutsResult.error) throw athleteWorkoutsResult.error;
 
-      const normalizeWorkouts = (data: typeof coachWorkoutsResult.data) => (data ?? []).map((workout) => ({
-        ...workout,
-        planned_miles: Number(workout.planned_miles),
-        notes: workout.notes ?? ""
-      }));
+      const normalizeWorkouts = (data: typeof coachWorkoutsResult.data) => (data ?? []).map((workout) => normalizeWorkout(workout));
       const roleList = [...roles];
       setAccountRoles(roleList);
       setAthleteProfile(profile);
@@ -387,15 +419,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [athleteProfile, session]);
 
-  const saveWorkout = useCallback(async (athleteId: string, date: string, plannedMiles: number, notes: string) => {
+  const saveWorkout = useCallback(async (
+    athleteId: string,
+    date: string,
+    activityType: WorkoutActivityType,
+    plannedMiles: number | null,
+    notes: string
+  ) => {
+    if (activityType === "run" && (plannedMiles === null || !Number.isFinite(plannedMiles) || plannedMiles <= 0)) {
+      throw new Error("Run plans need a mileage greater than zero.");
+    }
+    if (activityType !== "run" && plannedMiles !== null) {
+      throw new Error("Rest and cross-training plans cannot have running mileage.");
+    }
+    const previous = workouts.find((workout) => workout.athlete_id === athleteId && workout.date === date);
+    if (previous?.completed_at && previous.activity_type === "run" && activityType !== "run") {
+      throw new Error("A completed run cannot be changed to another activity. Remove its plan to keep the run log.");
+    }
+
     if (supabase && session) {
-      const previous = workouts.find((workout) => workout.athlete_id === athleteId && workout.date === date);
       const optimistic: Workout = {
         id: `pending-workout-${++optimisticWorkoutId.current}`,
         athlete_id: athleteId,
         date,
+        activity_type: activityType,
         planned_miles: plannedMiles,
-        notes
+        notes,
+        actual_miles: previous?.actual_miles ?? null,
+        completed_at: previous?.completed_at ?? null
       };
       setWorkouts((current) => [
         ...current.filter((workout) => !(workout.athlete_id === athleteId && workout.date === date)),
@@ -406,13 +457,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const { data, error: upsertError } = await supabase
           .from("workouts")
           .upsert(
-            { athlete_id: athleteId, date, planned_miles: plannedMiles, notes },
+            { athlete_id: athleteId, date, activity_type: activityType, planned_miles: plannedMiles, notes },
             { onConflict: "athlete_id,date" }
           )
-          .select("id, athlete_id, date, planned_miles, notes")
+          .select("id, athlete_id, date, activity_type, planned_miles, notes, actual_miles, completed_at")
           .single();
         if (upsertError) throw upsertError;
-        const saved = { ...data, planned_miles: Number(data.planned_miles), notes: data.notes ?? "" };
+        const saved = normalizeWorkout(data);
         setWorkouts((current) => {
           if (!current.some((workout) => workout.id === optimistic.id)) return current;
           return [...current.filter((workout) => workout.id !== optimistic.id), saved];
@@ -430,18 +481,179 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    const existing = workouts.find((workout) => workout.athlete_id === athleteId && workout.date === date);
     const saved: Workout = {
-      id: existing?.id ?? `workout-${Date.now()}`,
+      id: previous?.id ?? `workout-${Date.now()}`,
       athlete_id: athleteId,
       date,
+      activity_type: activityType,
       planned_miles: plannedMiles,
-      notes
+      notes,
+      actual_miles: previous?.actual_miles ?? null,
+      completed_at: previous?.completed_at ?? null
     };
     const next = [...workouts.filter((workout) => !(workout.athlete_id === athleteId && workout.date === date)), saved];
     await persistDemo(athletes, next);
     setWorkouts(next);
   }, [athletes, persistDemo, session, workouts]);
+
+  const removeWorkout = useCallback(async (athleteId: string, date: string) => {
+    const existing = workouts.find((workout) => workout.athlete_id === athleteId && workout.date === date);
+    if (!existing) return;
+
+    if (existing.completed_at && existing.activity_type === "run") {
+      const retained: Workout = { ...existing, planned_miles: null, notes: "" };
+      if (supabase && session) {
+        const { data, error: updateError } = await supabase
+          .from("workouts")
+          .update({ planned_miles: null, notes: "" })
+          .eq("id", existing.id)
+          .select("id, athlete_id, date, activity_type, planned_miles, notes, actual_miles, completed_at")
+          .single();
+        if (updateError) throw updateError;
+        const saved = normalizeWorkout(data);
+        setWorkouts((current) => current.map((workout) => workout.id === existing.id ? saved : workout));
+      } else {
+        const next = workouts.map((workout) => workout.id === existing.id ? retained : workout);
+        await persistDemo(athletes, next);
+        setWorkouts(next);
+      }
+      return;
+    }
+
+    if (supabase && session) {
+      const { error: deleteError } = await supabase
+        .from("workouts")
+        .delete()
+        .eq("athlete_id", athleteId)
+        .eq("date", date);
+      if (deleteError) throw deleteError;
+    }
+    const next = workouts.filter((workout) => !(workout.athlete_id === athleteId && workout.date === date));
+    if (!supabase || !session) await persistDemo(athletes, next);
+    setWorkouts(next);
+  }, [athletes, persistDemo, session, workouts]);
+
+  const updateWorkoutCompletion = useCallback(async (workoutId: string, completed: boolean, actualMiles: number | null) => {
+    const workout = athleteWorkouts.find((item) => item.id === workoutId);
+    if (!athleteProfile || activeRole !== "athlete" || !workout || workout.athlete_id !== athleteProfile.id) {
+      throw new Error("Only the athlete assigned to this run can update its completion.");
+    }
+    if (workout.activity_type !== "run") throw new Error("Only runs can be marked complete.");
+    if (actualMiles !== null && (!completed || !Number.isFinite(actualMiles) || actualMiles < 0)) {
+      throw new Error("Actual mileage must be zero or more and can only be saved for a completed run.");
+    }
+    if (!supabase || !session) throw new Error("Run logging requires a connected athlete account.");
+
+    const { data, error: updateError } = await supabase
+      .from("workouts")
+      .update({
+        completed_at: completed ? new Date().toISOString() : null,
+        actual_miles: completed ? actualMiles : null
+      })
+      .eq("id", workoutId)
+      .select("id, athlete_id, date, activity_type, planned_miles, notes, actual_miles, completed_at")
+      .single();
+    if (updateError) throw updateError;
+    const saved = normalizeWorkout(data);
+    setAthleteWorkouts((current) => current.map((item) => item.id === workoutId ? saved : item));
+    setWorkouts((current) => current.map((item) => item.id === workoutId ? saved : item));
+  }, [activeRole, athleteProfile, athleteWorkouts, session]);
+
+  const replaceScheduleRange = useCallback(async (athleteId: string, rangeStart: string, rangeEnd: string, plannedWorkouts: Workout[]) => {
+    if (rangeStart > rangeEnd || plannedWorkouts.some((workout) => workout.date < rangeStart || workout.date > rangeEnd)) {
+      throw new Error("The generated schedule contains dates outside the selected range.");
+    }
+    if (plannedWorkouts.some((workout) =>
+      workout.athlete_id !== athleteId ||
+      (workout.activity_type === "run" && (workout.planned_miles === null || workout.planned_miles <= 0)) ||
+      (workout.activity_type !== "run" && workout.planned_miles !== null)
+    )) {
+      throw new Error("The generated schedule contains an invalid workout.");
+    }
+    const completedRunDates = new Set(workouts
+      .filter((workout) => workout.athlete_id === athleteId && workout.completed_at !== null && workout.activity_type === "run")
+      .map((workout) => workout.date));
+    const applicableWorkouts = plannedWorkouts.filter((workout) =>
+      !completedRunDates.has(workout.date) || workout.activity_type === "run"
+    );
+    const plannedDates = new Set(applicableWorkouts.map((workout) => workout.date));
+    const completedToRetain = workouts.filter((workout) =>
+      workout.athlete_id === athleteId &&
+      workout.date >= rangeStart &&
+      workout.date <= rangeEnd &&
+      workout.completed_at !== null &&
+      !plannedDates.has(workout.date)
+    );
+    if (supabase && session) {
+      let savedWorkouts: Workout[] = [];
+      if (applicableWorkouts.length > 0) {
+        const { data, error: upsertError } = await supabase
+          .from("workouts")
+          .upsert(
+            applicableWorkouts.map(({ date, activity_type, planned_miles, notes }) => ({
+              athlete_id: athleteId,
+              date,
+              activity_type,
+              planned_miles,
+              notes
+            })),
+            { onConflict: "athlete_id,date" }
+          )
+          .select("id, athlete_id, date, activity_type, planned_miles, notes, actual_miles, completed_at");
+        if (upsertError) throw upsertError;
+        savedWorkouts = (data ?? []).map((workout) => normalizeWorkout(workout));
+      }
+
+      if (completedToRetain.length > 0) {
+        const { error: retainError } = await supabase
+          .from("workouts")
+          .update({ planned_miles: null, notes: "" })
+          .in("id", completedToRetain.map((workout) => workout.id));
+        if (retainError) throw new Error(`The schedule could not preserve completed runs: ${retainError.message}`);
+      }
+
+      let deleteBuilder = supabase
+        .from("workouts")
+        .delete()
+        .eq("athlete_id", athleteId)
+        .gte("date", rangeStart)
+        .lte("date", rangeEnd)
+        .is("completed_at", null);
+      if (applicableWorkouts.length > 0) {
+        deleteBuilder = deleteBuilder.not("date", "in", `(${applicableWorkouts.map((workout) => `"${workout.date}"`).join(",")})`);
+      }
+      const { error: deleteError } = await deleteBuilder;
+      if (deleteError) throw new Error(`The schedule could not clear previous workouts in the selected range: ${deleteError.message}`);
+
+      const retained = completedToRetain.map((workout) => ({ ...workout, planned_miles: null, notes: "" }));
+      setWorkouts((current) => [
+        ...current.filter((workout) =>
+          workout.athlete_id !== athleteId ||
+          workout.date < rangeStart ||
+          workout.date > rangeEnd
+        ),
+        ...retained,
+        ...savedWorkouts
+      ]);
+      return;
+    }
+
+    const next = [
+      ...workouts.filter((workout) =>
+        workout.athlete_id !== athleteId ||
+        workout.date < rangeStart ||
+        workout.date > rangeEnd
+      ),
+      ...completedToRetain.map((workout) => ({ ...workout, planned_miles: null, notes: "" })),
+      ...applicableWorkouts
+    ];
+    await persistDemo(athletes, next);
+    setWorkouts(next);
+  }, [athletes, persistDemo, session, workouts]);
+
+  const replaceWeekWorkouts = useCallback(async (athleteId: string, weekStart: string, plannedWorkouts: Workout[]) => {
+    await replaceScheduleRange(athleteId, weekStart, addDays(weekStart, 6), plannedWorkouts);
+  }, [replaceScheduleRange]);
 
   const value = useMemo(() => ({
     athletes,
@@ -462,8 +674,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     createAthlete,
     createAthleteInvite,
     updateAvatar,
-    saveWorkout
-  }), [athletes, workouts, athleteProfile, athleteWorkouts, accountRoles, activeRole, session, loading, error, signIn, signUp, setActiveRole, redeemAthleteInvite, signOut, createAthlete, createAthleteInvite, updateAvatar, saveWorkout]);
+    saveWorkout,
+    removeWorkout,
+    updateWorkoutCompletion,
+    replaceWeekWorkouts,
+    replaceScheduleRange
+  }), [athletes, workouts, athleteProfile, athleteWorkouts, accountRoles, activeRole, session, loading, error, signIn, signUp, setActiveRole, redeemAthleteInvite, signOut, createAthlete, createAthleteInvite, updateAvatar, saveWorkout, removeWorkout, updateWorkoutCompletion, replaceWeekWorkouts, replaceScheduleRange]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

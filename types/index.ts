@@ -6,12 +6,17 @@ export interface Athlete {
   avatar_url: string | null;
 }
 
+export type WorkoutActivityType = "run" | "rest" | "cross_training";
+
 export interface Workout {
   id: string;
   athlete_id: string;
   date: string;
-  planned_miles: number;
+  activity_type: WorkoutActivityType;
+  planned_miles: number | null;
   notes: string;
+  actual_miles: number | null;
+  completed_at: string | null;
 }
 
 export type ScheduleView = "day" | "week" | "month";

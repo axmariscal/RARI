@@ -1,42 +1,80 @@
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import type { Workout } from "@/types";
+import type { Workout, WorkoutActivityType } from "@/types";
 
 interface Props {
   visible: boolean;
   dateLabel: string;
   workout?: Workout;
   onClose: () => void;
-  onSave: (miles: number, notes: string) => Promise<void>;
+  onSave: (activityType: WorkoutActivityType, miles: number | null, notes: string) => Promise<void>;
+  onRemove: () => Promise<void>;
 }
 
-export function EditWorkoutModal({ visible, dateLabel, workout, onClose, onSave }: Props) {
-  const [miles, setMiles] = useState("0");
+const activityTypes: { value: WorkoutActivityType; label: string }[] = [
+  { value: "run", label: "Run" },
+  { value: "rest", label: "Rest day" },
+  { value: "cross_training", label: "Cross-training" }
+];
+
+export function EditWorkoutModal({ visible, dateLabel, workout, onClose, onSave, onRemove }: Props) {
+  const [activityType, setActivityType] = useState<WorkoutActivityType>("run");
+  const [miles, setMiles] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (visible) {
-      setMiles(String(workout?.planned_miles ?? 0));
+      setActivityType(workout?.activity_type ?? "run");
+      setMiles(workout?.planned_miles == null ? "" : String(workout.planned_miles));
       setNotes(workout?.notes ?? "");
+      setConfirmRemove(false);
       setError(null);
     }
   }, [visible, workout]);
 
+  const hasPlan = workout !== undefined && (
+    workout.activity_type !== "run" || workout.planned_miles !== null
+  );
+  const isCompletedRun = workout?.activity_type === "run" && workout.completed_at !== null;
+
   const save = async () => {
-    const parsedMiles = Number(miles);
-    if (miles.trim() === "" || !Number.isFinite(parsedMiles) || parsedMiles < 0) {
-      setError("Enter a mileage value of zero or more.");
+    let plannedMiles: number | null = null;
+    if (activityType === "run") {
+      const parsedMiles = Number(miles);
+      if (miles.trim() === "" || !Number.isFinite(parsedMiles) || parsedMiles <= 0) {
+        setError("Enter planned run mileage greater than zero, or choose rest/cross-training.");
+        return;
+      }
+      plannedMiles = parsedMiles;
+    }
+    if (isCompletedRun && activityType !== "run") {
+      setError("A completed run cannot be changed to another activity. Remove the plan to keep its run log.");
       return;
     }
+
     setSaving(true);
     setError(null);
     try {
-      await onSave(parsedMiles, notes.trim());
+      await onSave(activityType, plannedMiles, notes.trim());
       onClose();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to save this workout.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await onRemove();
+      onClose();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to remove this workout.");
     } finally {
       setSaving(false);
     }
@@ -52,42 +90,105 @@ export function EditWorkoutModal({ visible, dateLabel, workout, onClose, onSave 
           contentContainerClassName="px-6 pb-10 pt-5 md:p-8"
         >
           <View className="mb-6 h-1 w-10 self-center rounded-full bg-[#E8D8E1] md:hidden" />
-          <Text className="text-2xl font-bold text-ink">Plan a workout</Text>
+          <Text className="text-2xl font-bold text-ink">{hasPlan ? "Edit planned activity" : "Plan an activity"}</Text>
           <Text className="mt-1 text-sm text-muted">{dateLabel}</Text>
 
-          <Text className="mb-2 mt-7 text-sm font-semibold text-ink">Planned miles</Text>
-          <View className="flex-row items-center rounded-2xl border border-[#EBDCE5] bg-[#FFFAFC] px-4">
-            <TextInput
-              value={miles}
-              onChangeText={setMiles}
-              keyboardType="decimal-pad"
-              placeholder="0"
-              className="h-14 flex-1 text-lg text-ink"
-              accessibilityLabel="Planned miles"
-            />
-            <Text className="font-semibold text-muted">mi</Text>
+          <Text className="mb-2 mt-7 text-sm font-semibold text-ink">Activity</Text>
+          <View className="flex-row gap-2">
+            {activityTypes.map(({ value, label }) => {
+              const selected = activityType === value;
+              const disabled = isCompletedRun && value !== "run";
+              return (
+                <Pressable
+                  key={value}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected, disabled }}
+                  disabled={disabled || saving}
+                  onPress={() => {
+                    setActivityType(value);
+                    if (value !== "run") setMiles("");
+                    setError(null);
+                  }}
+                  className={`flex-1 items-center justify-center rounded-xl border px-2 py-3 ${selected ? "border-magenta bg-[#FFF0F7]" : disabled ? "border-[#F0E2EA] bg-[#F8F4F6]" : "border-[#EBDCE5] bg-white"}`}
+                >
+                  <Text className={`text-xs font-semibold ${selected ? "text-magenta" : disabled ? "text-muted/50" : "text-ink"}`}>{label}</Text>
+                </Pressable>
+              );
+            })}
           </View>
 
-          <Text className="mb-2 mt-5 text-sm font-semibold text-ink">Workout notes</Text>
+          {activityType === "run" ? (
+            <>
+              <Text className="mb-2 mt-6 text-sm font-semibold text-ink">Planned miles</Text>
+              <View className="flex-row items-center rounded-2xl border border-[#EBDCE5] bg-[#FFFAFC] px-4">
+                <TextInput
+                  value={miles}
+                  onChangeText={setMiles}
+                  keyboardType="decimal-pad"
+                  placeholder="Enter miles"
+                  className="h-14 flex-1 text-lg text-ink"
+                  accessibilityLabel="Planned miles"
+                />
+                <Text className="font-semibold text-muted">mi</Text>
+              </View>
+              {isCompletedRun ? (
+                <Text className="mt-2 text-xs leading-5 text-muted">
+                  Saving a plan change will keep the athlete's completion and actual mileage.
+                </Text>
+              ) : null}
+            </>
+          ) : (
+            <Text className="mt-4 text-xs leading-5 text-muted">
+              {activityType === "rest"
+                ? "This is an explicitly planned rest day; it is different from leaving the day open."
+                : "No running miles are assigned. Add the cross-training session details below."}
+            </Text>
+          )}
+
+          <Text className="mb-2 mt-5 text-sm font-semibold text-ink">
+            {activityType === "run" ? "Workout notes" : "Session details (optional)"}
+          </Text>
           <TextInput
             value={notes}
             onChangeText={setNotes}
             multiline
             textAlignVertical="top"
-            placeholder="Add coaching cues, route ideas, or anything else to remember…"
+            placeholder={activityType === "cross_training" ? "For example: 45 min cycling or mobility work" : "Add coaching cues, route ideas, or anything else to remember…"}
             placeholderTextColor="#A8929F"
-            className="min-h-[150px] rounded-2xl border border-[#EBDCE5] bg-[#FFFAFC] p-4 text-base leading-6 text-ink"
-            accessibilityLabel="Workout notes"
+            className="min-h-[130px] rounded-2xl border border-[#EBDCE5] bg-[#FFFAFC] p-4 text-base leading-6 text-ink"
+            accessibilityLabel={activityType === "run" ? "Workout notes" : "Session details"}
           />
+
+          {confirmRemove ? (
+            <View className="mt-5 rounded-2xl border border-[#EBDCE5] bg-[#FFF7FA] p-4">
+              <Text className="text-sm font-semibold leading-5 text-ink">
+                Remove this activity from the plan?{isCompletedRun ? " The completed-run history and actual mileage will be kept." : ""}
+              </Text>
+              <View className="mt-3 flex-row gap-2">
+                <Pressable disabled={saving} onPress={() => setConfirmRemove(false)} className="h-10 flex-1 items-center justify-center rounded-full border border-[#EBDCE5] bg-white">
+                  <Text className="text-sm font-semibold text-ink">Keep it</Text>
+                </Pressable>
+                <Pressable disabled={saving} onPress={() => void remove()} className="h-10 flex-1 items-center justify-center rounded-full bg-red-700">
+                  <Text className="text-sm font-semibold text-white">{saving ? "Removing…" : "Remove from plan"}</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
+
           {error ? <Text accessibilityRole="alert" className="mt-2 text-sm text-red-600">{error}</Text> : null}
           <View className="mt-6 flex-row gap-3">
             <Pressable disabled={saving} onPress={onClose} className="h-12 flex-1 items-center justify-center rounded-full border border-[#EBDCE5]">
               <Text className="font-semibold text-ink">Cancel</Text>
             </Pressable>
-            <Pressable disabled={saving} onPress={() => void save()} className="h-12 flex-1 items-center justify-center rounded-full bg-magenta">
-              <Text className="font-semibold text-white">{saving ? "Saving…" : "Save workout"}</Text>
+            <Pressable disabled={saving || confirmRemove} onPress={() => void save()} className={`h-12 flex-1 items-center justify-center rounded-full ${saving || confirmRemove ? "bg-[#D6C8D1]" : "bg-magenta"}`}>
+              <Text className="font-semibold text-white">{saving ? "Saving…" : "Save activity"}</Text>
             </Pressable>
           </View>
+          {hasPlan && !confirmRemove ? (
+            <Pressable disabled={saving} onPress={() => setConfirmRemove(true)} className="mt-4 items-center py-2">
+              <Text className="text-sm font-semibold text-red-700">Remove from plan</Text>
+            </Pressable>
+          ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
     </Modal>

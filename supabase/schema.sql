@@ -15,10 +15,60 @@ create table if not exists public.workouts (
   id uuid primary key default gen_random_uuid(),
   athlete_id uuid not null references public.athletes (id) on delete cascade,
   date date not null,
-  planned_miles numeric(7, 2) not null default 0 check (planned_miles >= 0),
+  activity_type text not null default 'run',
+  planned_miles numeric(7, 2),
   notes text not null default '',
+  actual_miles numeric(7, 2),
+  completed_at timestamptz,
   unique (athlete_id, date)
 );
+
+alter table public.workouts
+  add column if not exists activity_type text not null default 'run',
+  add column if not exists actual_miles numeric(7, 2),
+  add column if not exists completed_at timestamptz;
+
+alter table public.workouts
+  alter column planned_miles drop default,
+  alter column planned_miles drop not null;
+
+update public.workouts
+set activity_type = 'rest',
+    planned_miles = null
+where activity_type = 'run'
+  and planned_miles = 0;
+
+alter table public.workouts
+  drop constraint if exists workouts_activity_type_check,
+  drop constraint if exists workouts_valid_plan_check,
+  drop constraint if exists workouts_actual_miles_check,
+  drop constraint if exists workouts_completion_check;
+
+alter table public.workouts
+  add constraint workouts_activity_type_check
+    check (activity_type in ('run', 'rest', 'cross_training')),
+  add constraint workouts_valid_plan_check
+    check (
+      (
+        activity_type = 'run'
+        and (
+          (planned_miles is not null and planned_miles > 0)
+          or (planned_miles is null and completed_at is not null)
+        )
+      )
+      or (
+        activity_type in ('rest', 'cross_training')
+        and planned_miles is null
+        and completed_at is null
+      )
+    ),
+  add constraint workouts_actual_miles_check
+    check (actual_miles is null or actual_miles >= 0),
+  add constraint workouts_completion_check
+    check (
+      (completed_at is null or activity_type = 'run')
+      and (actual_miles is null or completed_at is not null)
+    );
 
 create table if not exists public.athlete_invites (
   athlete_id uuid primary key references public.athletes (id) on delete cascade,
@@ -110,6 +160,7 @@ create policy "Coaches delete their athletes"
 
 drop policy if exists "Coaches manage workouts for their athletes" on public.workouts;
 drop policy if exists "Athletes read their workouts" on public.workouts;
+drop policy if exists "Athletes update completion of their runs" on public.workouts;
 
 create policy "Coaches manage workouts for their athletes"
   on public.workouts for all
@@ -137,6 +188,69 @@ create policy "Athletes read their workouts"
         and athletes.auth_user_id = (select auth.uid())
     )
   );
+
+create policy "Athletes update completion of their runs"
+  on public.workouts for update
+  using (
+    activity_type = 'run'
+    and exists (
+      select 1 from public.athletes
+      where athletes.id = workouts.athlete_id
+        and athletes.auth_user_id = (select auth.uid())
+    )
+  )
+  with check (
+    activity_type = 'run'
+    and exists (
+      select 1 from public.athletes
+      where athletes.id = workouts.athlete_id
+        and athletes.auth_user_id = (select auth.uid())
+    )
+  );
+
+create or replace function public.prevent_athlete_workout_plan_changes()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  if auth.uid() is null then
+    return new;
+  end if;
+
+  if exists (
+    select 1
+    from public.athletes
+    where id = old.athlete_id
+      and coach_id = auth.uid()
+  ) then
+    return new;
+  end if;
+
+  if exists (
+    select 1
+    from public.athletes
+    where id = old.athlete_id
+      and auth_user_id = auth.uid()
+  ) and (
+    new.athlete_id is distinct from old.athlete_id
+    or new.date is distinct from old.date
+    or new.activity_type is distinct from old.activity_type
+    or new.planned_miles is distinct from old.planned_miles
+    or new.notes is distinct from old.notes
+    or new.id is distinct from old.id
+  ) then
+    raise exception 'Athletes can only update run completion and actual mileage.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists protect_athlete_workout_plans on public.workouts;
+create trigger protect_athlete_workout_plans
+  before update on public.workouts
+  for each row execute function public.prevent_athlete_workout_plan_changes();
 
 revoke all on public.athlete_invites from anon, authenticated;
 revoke update on public.athletes from authenticated;
