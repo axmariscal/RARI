@@ -547,7 +547,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const { data, error: updateError } = await supabase
       .from("workouts")
       .update({
-        completed_at: completed ? new Date().toISOString() : null,
+        completed_at: completed ? workout.completed_at ?? new Date().toISOString() : null,
         actual_miles: completed ? actualMiles : null
       })
       .eq("id", workoutId)

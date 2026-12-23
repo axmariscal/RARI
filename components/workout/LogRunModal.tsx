@@ -83,10 +83,10 @@ export function LogRunModal({ visible, workout, onClose, onSave }: Props) {
               <Text className="font-semibold text-ink">Cancel</Text>
             </Pressable>
             <Pressable disabled={saving} onPress={() => void save()} className="h-12 flex-1 items-center justify-center rounded-full bg-magenta">
-              <Text className="font-semibold text-white">{saving ? "Saving…" : "Mark complete"}</Text>
+              <Text className="font-semibold text-white">{saving ? "Saving…" : workout.completed_at ? "Save" : "Mark complete"}</Text>
             </Pressable>
           </View>
-          {workout.completed_at ? (
+          {workout.completed_at && workout.planned_miles !== null ? (
             <Pressable disabled={saving} onPress={() => void undoCompletion()} className="mt-4 items-center py-2">
               <Text className="text-sm font-semibold text-red-700">{saving ? "Updating…" : "Mark as not complete"}</Text>
             </Pressable>
