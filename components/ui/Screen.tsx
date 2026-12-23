@@ -1,23 +1,24 @@
 import { useState, type ReactNode } from "react";
 import { Platform, RefreshControl, ScrollView, Text, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-// On web the tab bar floats over the top of the page.
-const WEB_TAB_BAR_SPACE = 80;
+// On web the tab bar floats over the bottom of the page. iOS adds this space itself.
+const WEB_TAB_BAR_SPACE = 104;
 
 interface Props {
   title: string;
   subtitle?: string;
   leading?: ReactNode;
   trailing?: ReactNode;
-  /** Extra row under the title, such as a search field or view switcher. */
+  /** Extra row below the plum bar, such as a search field or view switcher. */
   toolbar?: ReactNode;
   children: ReactNode;
   wide?: boolean;
   onRefresh?: () => Promise<void>;
 }
 
-/** Compact fixed header with scrolling content below it. */
+/** Solid plum title bar with scrolling content below it. */
 export function Screen({ title, subtitle, leading, trailing, toolbar, children, wide = false, onRefresh }: Props) {
   const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
@@ -34,27 +35,29 @@ export function Screen({ title, subtitle, leading, trailing, toolbar, children, 
   };
 
   return (
-    <View className="flex-1 bg-canvas" style={{ paddingTop: Platform.OS === "web" ? WEB_TAB_BAR_SPACE : insets.top }}>
-      <View className="px-5 pb-3 pt-1">
+    <View className="flex-1 bg-canvas">
+      <StatusBar style="light" />
+      <View className="bg-magenta px-5 pb-3 pt-1" style={{ paddingTop: insets.top + (Platform.OS === "web" ? 12 : 4) }}>
         <View className={column}>
           <View className="min-h-[52px] flex-row items-center gap-3">
             {leading}
             <View className="min-w-0 flex-1">
-              <Text accessibilityRole="header" numberOfLines={1} className={`font-bold tracking-tight text-ink ${leading ? "text-xl" : "text-3xl"}`}>{title}</Text>
-              {subtitle ? <Text numberOfLines={1} className="mt-0.5 text-sm text-muted">{subtitle}</Text> : null}
+              <Text accessibilityRole="header" numberOfLines={1} className={`font-bold tracking-tight text-white ${leading ? "text-xl" : "text-3xl"}`}>{title}</Text>
+              {subtitle ? <Text numberOfLines={1} className="mt-0.5 text-sm text-white/80">{subtitle}</Text> : null}
             </View>
             {trailing}
           </View>
-          {toolbar ? <View className="mt-2">{toolbar}</View> : null}
         </View>
       </View>
+      {toolbar ? <View className="px-5 pb-1 pt-3"><View className={column}>{toolbar}</View></View> : null}
       <ScrollView
         style={{ flex: 1 }}
         // Lets iOS add room for the native tab bar.
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        contentContainerClassName="px-5 pb-8 pt-2"
+        contentContainerClassName={`px-5 pb-8 ${toolbar ? "pt-2" : "pt-4"}`}
+        contentContainerStyle={Platform.OS === "web" ? { paddingBottom: WEB_TAB_BAR_SPACE } : undefined}
         refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor="#701A50" /> : undefined}
       >
         <View className={column}>{children}</View>

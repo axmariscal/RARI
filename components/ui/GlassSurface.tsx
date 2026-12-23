@@ -29,23 +29,23 @@ function useReduceTransparency(): boolean {
 }
 
 /**
- * Liquid Glass on iOS 26+, and a solid white surface everywhere else or when
- * Reduce Transparency is on. Use it for controls, not content. Avoid opacity
+ * Liquid Glass on iOS 26+, and a solid lighter plum everywhere else or when
+ * Reduce Transparency is on. Made for controls on the plum title bar. Use it for controls, not content. Avoid opacity
  * below 1 on this view or its parents: the glass stops rendering.
  */
 export function GlassSurface({ style, children }: Props) {
   const reduceTransparency = useReduceTransparency();
 
   if (supportsGlass && !reduceTransparency) {
-    return <GlassView glassEffectStyle="regular" colorScheme="light" isInteractive style={style}>{children}</GlassView>;
+    return <GlassView glassEffectStyle="regular" colorScheme="dark" isInteractive style={style}>{children}</GlassView>;
   }
   return <View style={[styles.solid, style]}>{children}</View>;
 }
 
 const styles = StyleSheet.create({
   solid: {
-    backgroundColor: "#FFFFFF",
-    borderColor: "#EBDCE5",
+    backgroundColor: "#873F6C",
+    borderColor: "#A3678C",
     borderWidth: 1
   }
 });

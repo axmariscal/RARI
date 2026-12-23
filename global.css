@@ -2,9 +2,33 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Web only: fits every tab on phone-width screens. */
+/* Web only: a floating glass tab bar at the bottom, like the native one. */
+[role="tablist"][aria-label="Main"] {
+  top: auto;
+  bottom: 24px;
+  height: 56px;
+  padding: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 28px;
+  background-color: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: 0 8px 28px rgba(43, 20, 36, 0.18);
+}
+
+[role="tablist"][aria-label="Main"] > button {
+  border-radius: 22px;
+}
+
+/* Fits every tab on phone-width screens. */
 @media (max-width: 480px) {
   [role="tablist"][aria-label="Main"] > button {
     padding: 0 10px;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [role="tablist"][aria-label="Main"] {
+    background-color: #ffffff;
   }
 }
