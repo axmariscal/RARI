@@ -1,7 +1,9 @@
 import { Stack } from "expo-router";
+import { useTheme } from "@/theme";
 
 export const unstable_settings = { anchor: "index" };
 
 export default function TabStack() {
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#FFF7FA" } }} />;
+  const theme = useTheme();
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.canvas } }} />;
 }

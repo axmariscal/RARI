@@ -9,7 +9,7 @@ interface Props {
   textClassName?: string;
 }
 
-const avatarColors = ["bg-blush", "bg-pink-100", "bg-fuchsia-100", "bg-rose-100"];
+const avatarColors = ["bg-avatar-1", "bg-avatar-2", "bg-avatar-3", "bg-avatar-4"];
 
 export function AthleteAvatar({ athlete, className, textClassName = "text-lg" }: Props) {
   const [imageUri, setImageUri] = useState<string | null>(null);

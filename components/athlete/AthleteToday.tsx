@@ -32,7 +32,7 @@ export function AthleteToday({ workouts, error, notice, onRefresh, onUpdateCompl
       <ErrorNotice message={error} />
       {notice ? <View className="mb-3">{notice}</View> : null}
       <AthleteDay date={selectedDate} today={today} workout={workout} onUpdateCompletion={onUpdateCompletion} />
-      <View className="mt-3 rounded-3xl border border-[#F0E2EA] bg-white p-5">
+      <View className="mt-3 rounded-3xl border border-line bg-surface p-5">
         <View className="mb-2 flex-row justify-between">
           <Text className="text-sm font-semibold text-ink">This week</Text>
           <Text className="text-sm font-semibold text-ink">{formatMiles(week.completed)} of {formatMiles(week.planned)} mi</Text>

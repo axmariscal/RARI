@@ -62,11 +62,11 @@ export function RestDayPicker({
             }
             onEnabledChange(nextEnabled);
           }}
-          className={`h-8 w-14 justify-center rounded-full p-1 ${enabled ? "items-end bg-magenta" : "items-start bg-[#EBDCE5]"}`}
+          className={`h-8 w-14 justify-center rounded-full p-1 ${enabled ? "items-end bg-primary" : "items-start bg-track"}`}
         >
           <View className="h-6 w-6 rounded-full bg-white" />
         </Pressable>
-        <Text className={`w-8 text-right text-xs font-semibold ${enabled ? "text-magenta" : "text-muted"}`}>
+        <Text className={`w-8 text-right text-xs font-semibold ${enabled ? "text-accent" : "text-muted"}`}>
           {enabled ? "On" : "Off"}
         </Text>
       </View>
@@ -88,9 +88,9 @@ export function RestDayPicker({
                   accessibilityState={{ selected, disabled: unavailable || pendingDays !== null }}
                   disabled={unavailable || pendingDays !== null}
                   onPress={() => toggleDay(index)}
-                  className={`min-w-0 flex-1 items-center rounded-xl border py-3 ${selected ? "border-magenta bg-[#FFF0F7]" : unavailable ? "border-[#F0E2EA] bg-[#F8F4F6]" : "border-[#EBDCE5] bg-white"}`}
+                  className={`min-w-0 flex-1 items-center rounded-xl border py-3 ${selected ? "border-accent bg-accent-soft" : unavailable ? "border-line bg-control" : "border-line-strong bg-surface"}`}
                 >
-                  <Text className={`text-[10px] font-semibold ${selected ? "text-magenta" : unavailable ? "text-muted/50" : "text-ink"}`}>
+                  <Text className={`text-[10px] font-semibold ${selected ? "text-accent" : unavailable ? "text-faint" : "text-ink"}`}>
                     {day.slice(0, 3)}
                   </Text>
                 </Pressable>
@@ -101,17 +101,17 @@ export function RestDayPicker({
             <Text className="mt-2 text-xs leading-5 text-muted">Change workout or long-run days first to make those days rest days.</Text>
           ) : null}
           {selectedDays.length === 7 ? (
-            <Text className="mt-2 text-xs font-medium text-magenta">Full rest week · 0 miles</Text>
+            <Text className="mt-2 text-xs font-medium text-accent">Full rest week · 0 miles</Text>
           ) : null}
           {pendingDays ? (
-            <View accessibilityLiveRegion="polite" className="mt-4 rounded-2xl border border-[#EBDCE5] bg-[#FFF7FA] p-4">
+            <View accessibilityLiveRegion="polite" className="mt-4 rounded-2xl border border-line-strong bg-panel p-4">
               <Text className="text-sm font-semibold text-ink">
                 More than two rest days can limit available training days and affect the plan. Continue with {pendingDays.length} rest days?
               </Text>
               <View className="mt-3 flex-row gap-2">
                 <Pressable
                   onPress={() => setPendingDays(null)}
-                  className="h-10 flex-1 items-center justify-center rounded-full border border-[#EBDCE5] bg-white"
+                  className="h-10 flex-1 items-center justify-center rounded-full border border-line-strong bg-surface"
                 >
                   <Text className="text-sm font-semibold text-ink">Cancel</Text>
                 </Pressable>
@@ -121,7 +121,7 @@ export function RestDayPicker({
                     setConfirmedMoreThanTwo(true);
                     setPendingDays(null);
                   }}
-                  className="h-10 flex-1 items-center justify-center rounded-full bg-magenta"
+                  className="h-10 flex-1 items-center justify-center rounded-full bg-primary"
                 >
                   <Text className="text-sm font-semibold text-white">Continue</Text>
                 </Pressable>

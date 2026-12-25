@@ -31,14 +31,14 @@ export function AccountScreen({ name, detail, avatar, photo, otherRole }: Props)
   return (
     <Screen title="Account">
       <ErrorNotice message={error ?? photo?.error ?? null} />
-      <View className="flex-row items-center gap-4 rounded-3xl border border-[#F0E2EA] bg-white p-5">
+      <View className="flex-row items-center gap-4 rounded-3xl border border-line bg-surface p-5">
         {avatar}
         <View className="min-w-0 flex-1">
           <Text numberOfLines={1} className="text-xl font-bold text-ink">{name}</Text>
           {detail ? <Text numberOfLines={2} className="mt-0.5 text-sm text-muted">{detail}</Text> : null}
           {photo ? (
             <Pressable disabled={photo.disabled} accessibilityRole="button" onPress={photo.onPress} className="h-11 justify-center self-start">
-              <Text className="text-sm font-semibold text-magenta">{photo.label}</Text>
+              <Text className="text-sm font-semibold text-accent">{photo.label}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -46,11 +46,11 @@ export function AccountScreen({ name, detail, avatar, photo, otherRole }: Props)
       {session ? (
         <View className="mt-4 gap-2">
           {accountRoles.includes(otherRole) ? (
-            <Pressable accessibilityRole="button" onPress={() => void run(() => setActiveRole(otherRole), "Unable to switch workspace.")} className="h-14 justify-center rounded-2xl border border-[#F0E2EA] bg-white px-5 active:opacity-80">
-              <Text className="font-semibold text-magenta">Switch to {otherRole} workspace</Text>
+            <Pressable accessibilityRole="button" onPress={() => void run(() => setActiveRole(otherRole), "Unable to switch workspace.")} className="h-14 justify-center rounded-2xl border border-line bg-surface px-5 active:opacity-80">
+              <Text className="font-semibold text-accent">Switch to {otherRole} workspace</Text>
             </Pressable>
           ) : null}
-          <Pressable accessibilityRole="button" onPress={() => void run(signOut, "Unable to sign out.")} className="h-14 justify-center rounded-2xl border border-[#F0E2EA] bg-white px-5 active:opacity-80">
+          <Pressable accessibilityRole="button" onPress={() => void run(signOut, "Unable to sign out.")} className="h-14 justify-center rounded-2xl border border-line bg-surface px-5 active:opacity-80">
             <Text className="font-semibold text-ink">Sign out</Text>
           </Pressable>
         </View>

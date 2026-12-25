@@ -46,14 +46,14 @@ export function WeekBars({ dates, workoutByDate, selectedDate, onSelectDate }: P
             accessibilityState={{ selected }}
             accessibilityLabel={`${weekday}, ${label}`}
             onPress={() => onSelectDate(date)}
-            className={`flex-1 items-center justify-end rounded-2xl pb-2 pt-3 ${selected ? "bg-[#F4E8EF]" : ""}`}
+            className={`flex-1 items-center justify-end rounded-2xl pb-2 pt-3 ${selected ? "bg-control" : ""}`}
           >
             <View className="justify-end" style={{ height: BAR_MAX }}>
-              <View className="w-3 justify-end overflow-hidden rounded-full bg-[#E5D3DE]" style={{ height }}>
-                <View className="w-3 rounded-full bg-magenta" style={{ height: height * filled }} />
+              <View className="w-3 justify-end overflow-hidden rounded-full bg-track" style={{ height }}>
+                <View className="w-3 rounded-full bg-accent" style={{ height: height * filled }} />
               </View>
             </View>
-            <Text className={`mt-2 text-xs ${selected ? "font-bold text-magenta" : "font-medium text-muted"}`}>{weekday.slice(0, 1)}</Text>
+            <Text className={`mt-2 text-xs ${selected ? "font-bold text-accent" : "font-medium text-muted"}`}>{weekday.slice(0, 1)}</Text>
           </Pressable>
         );
       })}

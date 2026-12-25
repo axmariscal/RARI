@@ -1,9 +1,10 @@
 import { NativeTabs } from "expo-router/native-tabs";
 import { WorkspaceGate } from "@/components/navigation/WorkspaceGate";
-import { hideTabLabels, tabBarTheme } from "@/components/navigation/tabBarTheme";
+import { hideTabLabels, useTabBarTheme } from "@/components/navigation/tabBarTheme";
 import { useMessages } from "@/lib/MessagesContext";
 
 export default function AthleteTabs() {
+  const tabBarTheme = useTabBarTheme();
   const { unconfirmed } = useMessages();
   return (
     <WorkspaceGate role="athlete">

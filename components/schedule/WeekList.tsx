@@ -33,7 +33,7 @@ export function WeekList({ schedule, onSelectDate, emptyLabel = "Nothing planned
             key={date}
             accessibilityRole="button"
             onPress={() => onSelectDate(date)}
-            className={`rounded-2xl border bg-white p-4 active:opacity-80 ${columns ? "min-h-[168px] min-w-0 flex-1" : "min-h-[72px] flex-row items-center gap-4"} ${date === today ? "border-magenta" : "border-[#F0E2EA]"}`}
+            className={`rounded-2xl border bg-surface p-4 active:opacity-80 ${columns ? "min-h-[168px] min-w-0 flex-1" : "min-h-[72px] flex-row items-center gap-4"} ${date === today ? "border-accent" : "border-line"}`}
           >
             <View className={columns ? "mb-3" : "w-10"}>
               <Text className="text-xs font-semibold text-muted">{fromISODate(date).toLocaleDateString(undefined, { weekday: "short" })}</Text>

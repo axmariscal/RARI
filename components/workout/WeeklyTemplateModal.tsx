@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
+import { BottomSheet } from "@/components/ui/BottomSheet";
 import { GeneratorStepHeader, type GeneratorStep } from "@/components/workout/GeneratorStepHeader";
 import { RestDayPicker } from "@/components/workout/RestDayPicker";
 import { WorkoutDayPicker, type DoubleThresholdMode } from "@/components/workout/WorkoutDayPicker";
@@ -124,17 +125,14 @@ export function WeeklyTemplateModal({ visible, athleteId, weekStart, onClose, on
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View className="flex-1 justify-end bg-black/40 md:justify-center md:px-6">
-        <Pressable className="absolute inset-0" onPress={onClose} accessibilityLabel="Close weekly template" />
-        <View className="max-h-[92%] w-full flex-1 rounded-t-[32px] bg-white md:mx-auto md:w-full md:max-w-xl md:rounded-[32px]">
-        <ScrollView className="flex-1" contentContainerClassName="px-6 pb-6 pt-5 md:p-8">
-          <View className="mb-6 h-1 w-10 self-center rounded-full bg-[#E8D8E1] md:hidden" />
+    <BottomSheet visible={visible} onClose={onClose} closeLabel="Close weekly template" fill>
+        <ScrollView keyboardShouldPersistTaps="handled" className="flex-1 rounded-t-[32px]" contentContainerClassName="px-6 pb-6 pt-5 md:p-8">
+          <View className="mb-6 h-1 w-10 self-center rounded-full bg-track md:hidden" />
           <Text className="text-2xl font-bold text-ink">Build this week</Text>
           <Text className="mt-1 text-sm leading-5 text-muted">Choose a starting point. You can edit any day after applying.</Text>
           <GeneratorStepHeader currentStep={step} />
           {step > 1 ? (
-            <View className="mt-4 rounded-xl bg-[#FFF7FA] px-4 py-3">
+            <View className="mt-4 rounded-xl bg-panel px-4 py-3">
               <Text className="text-xs font-medium text-muted">
                 {restDaysPerWeek === 7
                   ? "Full rest week · 0 miles"
@@ -155,7 +153,7 @@ export function WeeklyTemplateModal({ visible, athleteId, weekStart, onClose, on
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
                       onPress={() => setWeeklyMiles(miles)}
-                      className={`h-10 min-w-14 items-center justify-center rounded-full px-3 ${selected ? "bg-magenta" : "bg-[#F7EFF3]"}`}
+                      className={`h-10 min-w-14 items-center justify-center rounded-full px-3 ${selected ? "bg-primary" : "bg-control"}`}
                     >
                       <Text className={`text-sm font-semibold ${selected ? "text-white" : "text-ink"}`}>{miles}</Text>
                     </Pressable>
@@ -199,9 +197,9 @@ export function WeeklyTemplateModal({ visible, athleteId, weekStart, onClose, on
                       accessibilityState={{ selected, disabled: restDaysEnabled && restDays.includes(day === "saturday" ? 5 : 6) }}
                       disabled={restDaysEnabled && restDays.includes(day === "saturday" ? 5 : 6)}
                       onPress={() => setLongRunDay(day)}
-                      className={`flex-1 items-center rounded-2xl border px-4 py-3 ${selected ? "border-magenta bg-[#FFF0F7]" : restDaysEnabled && restDays.includes(day === "saturday" ? 5 : 6) ? "border-[#F0E2EA] bg-[#F8F4F6]" : "border-[#EBDCE5] bg-white"}`}
+                      className={`flex-1 items-center rounded-2xl border px-4 py-3 ${selected ? "border-accent bg-accent-soft" : restDaysEnabled && restDays.includes(day === "saturday" ? 5 : 6) ? "border-line bg-control" : "border-line-strong bg-surface"}`}
                     >
-                      <Text className={`font-semibold capitalize ${selected ? "text-magenta" : restDaysEnabled && restDays.includes(day === "saturday" ? 5 : 6) ? "text-muted/50" : "text-ink"}`}>{day}</Text>
+                      <Text className={`font-semibold capitalize ${selected ? "text-accent" : restDaysEnabled && restDays.includes(day === "saturday" ? 5 : 6) ? "text-faint" : "text-ink"}`}>{day}</Text>
                     </Pressable>
                   );
                 })}
@@ -218,10 +216,10 @@ export function WeeklyTemplateModal({ visible, athleteId, weekStart, onClose, on
             </View>
           ) : null}
 
-          {step === 3 ? <View className="mt-6 rounded-2xl bg-[#FFF7FA] p-4">
+          {step === 3 ? <View className="mt-6 rounded-2xl bg-panel p-4">
             <View className="flex-row items-center justify-between">
               <Text className="font-bold text-ink">Template preview</Text>
-              <Text className="font-bold text-magenta">{plan.error ? "Complete selections" : `${formatMiles(template.reduce((sum, workout) => sum + (workout.planned_miles ?? 0), 0))} mi`}</Text>
+              <Text className="font-bold text-accent">{plan.error ? "Complete selections" : `${formatMiles(template.reduce((sum, workout) => sum + (workout.planned_miles ?? 0), 0))} mi`}</Text>
             </View>
             {restDaysPerWeek === 7 ? <Text className="mt-3 text-sm text-muted">Full rest week · 0 miles</Text> : null}
             {template.length ? (
@@ -242,15 +240,15 @@ export function WeeklyTemplateModal({ visible, athleteId, weekStart, onClose, on
           </View> : null}
 
         </ScrollView>
-        <View className="border-t border-[#F0E2EA] bg-white px-6 pb-6 pt-4 md:px-8">
-          {error || (step > 1 ? plan.error : null) ? <Text accessibilityRole="alert" className="mb-3 text-sm text-red-600">{error ?? plan.error}</Text> : null}
+        <View className="border-t border-line px-6 pb-6 pt-4 md:px-8">
+          {error || (step > 1 ? plan.error : null) ? <Text accessibilityRole="alert" className="mb-3 text-sm text-danger">{error ?? plan.error}</Text> : null}
           <View className="flex-row gap-3">
             {step === 1 ? (
-              <Pressable disabled={saving} onPress={onClose} className="h-12 flex-1 items-center justify-center rounded-full border border-[#EBDCE5]">
+              <Pressable disabled={saving} onPress={onClose} className="h-12 flex-1 items-center justify-center rounded-full border border-line-strong">
                 <Text className="font-semibold text-ink">Cancel</Text>
               </Pressable>
             ) : (
-              <Pressable disabled={saving} onPress={() => { setError(null); setStep((current) => current === 3 ? 2 : 1); }} className="h-12 flex-1 items-center justify-center rounded-full border border-[#EBDCE5]">
+              <Pressable disabled={saving} onPress={() => { setError(null); setStep((current) => current === 3 ? 2 : 1); }} className="h-12 flex-1 items-center justify-center rounded-full border border-line-strong">
                 <Text className="font-semibold text-ink">Back</Text>
               </Pressable>
             )}
@@ -263,19 +261,17 @@ export function WeeklyTemplateModal({ visible, athleteId, weekStart, onClose, on
                   if (step === 2 && plan.error) return;
                   setStep((current) => current === 1 ? 2 : 3);
                 }}
-                className={`h-12 flex-1 items-center justify-center rounded-full ${saving || (step === 2 && plan.error) ? "bg-[#D6C8D1]" : "bg-magenta"}`}
+                className={`h-12 flex-1 items-center justify-center rounded-full ${saving || (step === 2 && plan.error) ? "bg-disabled" : "bg-primary"}`}
               >
                 <Text className="font-semibold text-white">Continue</Text>
               </Pressable>
             ) : (
-              <Pressable disabled={saving} onPress={() => void apply()} className="h-12 flex-1 items-center justify-center rounded-full bg-magenta">
+              <Pressable disabled={saving} onPress={() => void apply()} className="h-12 flex-1 items-center justify-center rounded-full bg-primary">
                 <Text className="font-semibold text-white">{saving ? "Applying…" : "Replace this week"}</Text>
               </Pressable>
             )}
           </View>
         </View>
-        </View>
-      </View>
-    </Modal>
+    </BottomSheet>
   );
 }

@@ -7,8 +7,11 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppProvider } from "@/lib/AppContext";
 import { MessagesProvider } from "@/lib/MessagesContext";
 import { supabase } from "@/lib/supabase";
+import { useTheme } from "@/theme";
 
 export default function RootLayout() {
+  const theme = useTheme();
+
   useEffect(() => {
     if (!supabase || Platform.OS === "web") return;
     const client = supabase;
@@ -35,8 +38,8 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AppProvider>
         <MessagesProvider>
-          <StatusBar style="dark" />
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#FFF7FA" } }} />
+          <StatusBar style="auto" />
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.canvas } }} />
         </MessagesProvider>
       </AppProvider>
     </SafeAreaProvider>

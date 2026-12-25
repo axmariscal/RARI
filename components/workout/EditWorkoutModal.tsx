@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { BottomSheet } from "@/components/ui/BottomSheet";
 import type { Workout, WorkoutActivityType } from "@/types";
 import { getErrorMessage } from "@/lib/errors";
+import { useTheme } from "@/theme";
 
 interface Props {
   visible: boolean;
@@ -19,6 +21,7 @@ const activityTypes: { value: WorkoutActivityType; label: string }[] = [
 ];
 
 export function EditWorkoutModal({ visible, dateLabel, workout, onClose, onSave, onRemove }: Props) {
+  const theme = useTheme();
   const [activityType, setActivityType] = useState<WorkoutActivityType>("run");
   const [miles, setMiles] = useState("");
   const [notes, setNotes] = useState("");
@@ -84,15 +87,13 @@ export function EditWorkoutModal({ visible, dateLabel, workout, onClose, onSave,
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1 justify-end bg-black/40 md:justify-center md:px-6">
-        <Pressable className="absolute inset-0" onPress={onClose} accessibilityLabel="Close workout editor" />
+    <BottomSheet visible={visible} onClose={onClose} closeLabel="Close workout editor">
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          className="max-h-[92%] rounded-t-[32px] bg-white md:mx-auto md:w-full md:max-w-xl md:rounded-[32px]"
+          className="grow-0 rounded-t-[32px] md:rounded-[32px]"
           contentContainerClassName="px-6 pb-10 pt-5 md:p-8"
         >
-          <View className="mb-6 h-1 w-10 self-center rounded-full bg-[#E8D8E1] md:hidden" />
+          <View className="mb-6 h-1 w-10 self-center rounded-full bg-track md:hidden" />
           <Text className="text-2xl font-bold text-ink">{hasPlan ? "Edit planned activity" : "Plan an activity"}</Text>
           <Text className="mt-1 text-sm text-muted">{dateLabel}</Text>
 
@@ -112,9 +113,9 @@ export function EditWorkoutModal({ visible, dateLabel, workout, onClose, onSave,
                     if (value !== "run") setMiles("");
                     setError(null);
                   }}
-                  className={`flex-1 items-center justify-center rounded-xl border px-2 py-3 ${selected ? "border-magenta bg-[#FFF0F7]" : disabled ? "border-[#F0E2EA] bg-[#F8F4F6]" : "border-[#EBDCE5] bg-white"}`}
+                  className={`flex-1 items-center justify-center rounded-xl border px-2 py-3 ${selected ? "border-accent bg-accent-soft" : disabled ? "border-line bg-control" : "border-line-strong bg-surface"}`}
                 >
-                  <Text className={`text-xs font-semibold ${selected ? "text-magenta" : disabled ? "text-muted/50" : "text-ink"}`}>{label}</Text>
+                  <Text className={`text-xs font-semibold ${selected ? "text-accent" : disabled ? "text-faint" : "text-ink"}`}>{label}</Text>
                 </Pressable>
               );
             })}
@@ -123,7 +124,7 @@ export function EditWorkoutModal({ visible, dateLabel, workout, onClose, onSave,
           {activityType === "run" ? (
             <>
               <Text className="mb-2 mt-6 text-sm font-semibold text-ink">Planned miles</Text>
-              <View className="flex-row items-center rounded-2xl border border-[#EBDCE5] bg-[#FFFAFC] px-4">
+              <View className="flex-row items-center rounded-2xl border border-line-strong bg-panel px-4">
                 <TextInput
                   value={miles}
                   onChangeText={setMiles}
@@ -157,43 +158,42 @@ export function EditWorkoutModal({ visible, dateLabel, workout, onClose, onSave,
             multiline
             textAlignVertical="top"
             placeholder={activityType === "cross_training" ? "For example: 45 min cycling or mobility work" : "Add coaching cues, route ideas, or anything else to remember…"}
-            placeholderTextColor="#A8929F"
-            className="min-h-[130px] rounded-2xl border border-[#EBDCE5] bg-[#FFFAFC] p-4 text-base leading-6 text-ink"
+            placeholderTextColor={theme.muted}
+            className="min-h-[130px] rounded-2xl border border-line-strong bg-panel p-4 text-base leading-6 text-ink"
             accessibilityLabel={activityType === "run" ? "Workout notes" : "Session details"}
           />
 
           {confirmRemove ? (
-            <View className="mt-5 rounded-2xl border border-[#EBDCE5] bg-[#FFF7FA] p-4">
+            <View className="mt-5 rounded-2xl border border-line-strong bg-panel p-4">
               <Text className="text-sm font-semibold leading-5 text-ink">
                 Remove this activity from the plan?{isCompletedRun ? " The completed-run history and actual mileage will be kept." : ""}
               </Text>
               <View className="mt-3 flex-row gap-2">
-                <Pressable disabled={saving} onPress={() => setConfirmRemove(false)} className="h-10 flex-1 items-center justify-center rounded-full border border-[#EBDCE5] bg-white">
+                <Pressable disabled={saving} onPress={() => setConfirmRemove(false)} className="h-10 flex-1 items-center justify-center rounded-full border border-line-strong bg-surface">
                   <Text className="text-sm font-semibold text-ink">Keep it</Text>
                 </Pressable>
-                <Pressable disabled={saving} onPress={() => void remove()} className="h-10 flex-1 items-center justify-center rounded-full bg-red-700">
+                <Pressable disabled={saving} onPress={() => void remove()} className="h-10 flex-1 items-center justify-center rounded-full bg-danger-fill">
                   <Text className="text-sm font-semibold text-white">{saving ? "Removing…" : "Remove from plan"}</Text>
                 </Pressable>
               </View>
             </View>
           ) : null}
 
-          {error ? <Text accessibilityRole="alert" className="mt-2 text-sm text-red-600">{error}</Text> : null}
+          {error ? <Text accessibilityRole="alert" className="mt-2 text-sm text-danger">{error}</Text> : null}
           <View className="mt-6 flex-row gap-3">
-            <Pressable disabled={saving} onPress={onClose} className="h-12 flex-1 items-center justify-center rounded-full border border-[#EBDCE5]">
+            <Pressable disabled={saving} onPress={onClose} className="h-12 flex-1 items-center justify-center rounded-full border border-line-strong">
               <Text className="font-semibold text-ink">Cancel</Text>
             </Pressable>
-            <Pressable disabled={saving || confirmRemove} onPress={() => void save()} className={`h-12 flex-1 items-center justify-center rounded-full ${saving || confirmRemove ? "bg-[#D6C8D1]" : "bg-magenta"}`}>
+            <Pressable disabled={saving || confirmRemove} onPress={() => void save()} className={`h-12 flex-1 items-center justify-center rounded-full ${saving || confirmRemove ? "bg-disabled" : "bg-primary"}`}>
               <Text className="font-semibold text-white">{saving ? "Saving…" : "Save activity"}</Text>
             </Pressable>
           </View>
           {hasPlan && !confirmRemove ? (
             <Pressable disabled={saving} onPress={() => setConfirmRemove(true)} className="mt-4 items-center py-2">
-              <Text className="text-sm font-semibold text-red-700">Remove from plan</Text>
+              <Text className="text-sm font-semibold text-danger">Remove from plan</Text>
             </Pressable>
           ) : null}
         </ScrollView>
-      </KeyboardAvoidingView>
-    </Modal>
+    </BottomSheet>
   );
 }
