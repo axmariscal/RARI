@@ -14,6 +14,7 @@ import {
   type WorkoutCountMode
 } from "@/lib/scheduleTemplate";
 import type { Workout } from "@/types";
+import { getErrorMessage } from "@/lib/errors";
 
 type DateRangeMode = "four_weeks" | "calendar_month";
 type MileageMode = "build" | "steady";
@@ -138,7 +139,7 @@ export function MonthlyTemplateModal({ visible, athleteId, selectedDate, onClose
       return { error: null, targets: mileagePlan.targets, workouts };
     } catch (caught) {
       return {
-        error: caught instanceof Error ? caught.message : "Unable to generate this monthly template.",
+        error: getErrorMessage(caught, "Unable to generate this monthly template."),
         targets: mileagePlan.targets,
         workouts: []
       };
@@ -171,7 +172,7 @@ export function MonthlyTemplateModal({ visible, athleteId, selectedDate, onClose
       await onApply(range.start, range.end, plan.workouts);
       onClose();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to apply this monthly template.");
+      setError(getErrorMessage(caught, "Unable to apply this monthly template."));
     } finally {
       setSaving(false);
     }

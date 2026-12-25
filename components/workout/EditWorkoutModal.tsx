@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import type { Workout, WorkoutActivityType } from "@/types";
+import { getErrorMessage } from "@/lib/errors";
 
 interface Props {
   visible: boolean;
@@ -33,7 +34,9 @@ export function EditWorkoutModal({ visible, dateLabel, workout, onClose, onSave,
       setConfirmRemove(false);
       setError(null);
     }
-  }, [visible, workout]);
+    // Only when the editor opens. A failed save rolls `workout` back, and resetting
+    // then would wipe the error and everything the coach typed.
+  }, [visible]);
 
   const hasPlan = workout !== undefined && (
     workout.activity_type !== "run" || workout.planned_miles !== null
@@ -61,7 +64,7 @@ export function EditWorkoutModal({ visible, dateLabel, workout, onClose, onSave,
       await onSave(activityType, plannedMiles, notes.trim());
       onClose();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to save this workout.");
+      setError(getErrorMessage(caught, "Unable to save this workout."));
     } finally {
       setSaving(false);
     }
@@ -74,7 +77,7 @@ export function EditWorkoutModal({ visible, dateLabel, workout, onClose, onSave,
       await onRemove();
       onClose();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to remove this workout.");
+      setError(getErrorMessage(caught, "Unable to remove this workout."));
     } finally {
       setSaving(false);
     }

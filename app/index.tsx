@@ -5,6 +5,7 @@ import { Redirect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppData } from "@/lib/AppContext";
 import type { AccountRole } from "@/types";
+import { getErrorMessage } from "@/lib/errors";
 
 function RariMark({ size, fontLoaded }: { size: number; fontLoaded: boolean }) {
   return (
@@ -65,7 +66,7 @@ function AccessScreen({ fontLoaded }: { fontLoaded: boolean }) {
         await signIn(email.trim(), password, selectedRole);
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to authenticate.");
+      setError(getErrorMessage(caught, "Unable to authenticate."));
     } finally {
       setBusy(false);
     }
@@ -134,7 +135,7 @@ function AccountSetupScreen({ message }: { message: string }) {
     try {
       await signOut();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to sign out.");
+      setError(getErrorMessage(caught, "Unable to sign out."));
     }
   };
 
@@ -148,7 +149,7 @@ function AccountSetupScreen({ message }: { message: string }) {
     try {
       await redeemAthleteInvite(code);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to redeem this invite.");
+      setError(getErrorMessage(caught, "Unable to redeem this invite."));
     } finally {
       setBusy(false);
     }
@@ -176,7 +177,7 @@ function AccountSetupScreen({ message }: { message: string }) {
           <Text className="text-sm font-semibold text-muted">Sign out</Text>
         </Pressable>
         {accountRoles.includes("coach") ? (
-          <Pressable onPress={() => void setActiveRole("coach").catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Unable to switch workspace."))} className="mt-2 items-center py-2">
+          <Pressable onPress={() => void setActiveRole("coach").catch((caught: unknown) => setError(getErrorMessage(caught, "Unable to switch workspace.")))} className="mt-2 items-center py-2">
             <Text className="text-sm font-semibold text-magenta">Switch to coach workspace</Text>
           </Pressable>
         ) : null}

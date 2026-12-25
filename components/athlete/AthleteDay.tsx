@@ -7,6 +7,7 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { LogRunModal } from "@/components/workout/LogRunModal";
 import { formatMiles } from "@/lib/mileage";
 import type { Workout } from "@/types";
+import { getErrorMessage } from "@/lib/errors";
 
 export type UpdateCompletion = (workoutId: string, completed: boolean, actualMiles: number | null) => Promise<void>;
 
@@ -34,7 +35,7 @@ export function AthleteDay({ date, today, workout, onUpdateCompletion }: Props) 
     } catch (caught) {
       setSaveError({
         date: target.date,
-        message: caught instanceof Error ? caught.message : "Your run wasn’t saved. Check your connection and try again."
+        message: getErrorMessage(caught, "Your run wasn’t saved. Check your connection and try again.")
       });
     } finally {
       setSaving(false);

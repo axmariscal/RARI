@@ -4,6 +4,7 @@ import { ErrorNotice } from "@/components/ui/ErrorNotice";
 import { Screen } from "@/components/ui/Screen";
 import { useAppData } from "@/lib/AppContext";
 import type { AccountRole } from "@/types";
+import { getErrorMessage } from "@/lib/errors";
 
 interface Props {
   name: string;
@@ -23,7 +24,7 @@ export function AccountScreen({ name, detail, avatar, photo, otherRole }: Props)
     try {
       await action();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : fallback);
+      setError(getErrorMessage(caught, fallback));
     }
   };
 

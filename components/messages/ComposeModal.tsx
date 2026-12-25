@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Switch, T
 import { DateGrid } from "@/components/messages/DateGrid";
 import { announcementCategories, formatEvent, parseClock } from "@/lib/announcements";
 import type { Announcement, AnnouncementCategory, AnnouncementDraft } from "@/types";
+import { getErrorMessage } from "@/lib/errors";
 
 interface Props {
   visible: boolean;
@@ -62,7 +63,7 @@ export function ComposeModal({ visible, announcement, athleteCount, reachableCou
       await action();
       onClose();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : fallback);
+      setError(getErrorMessage(caught, fallback));
     } finally {
       setBusy(false);
     }

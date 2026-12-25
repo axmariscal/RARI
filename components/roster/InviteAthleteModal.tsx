@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Modal, Platform, Pressable, Text, View } from "react-native";
+import { getErrorMessage } from "@/lib/errors";
 
 interface Props {
   visible: boolean;
@@ -26,7 +27,7 @@ export function InviteAthleteModal({ visible, athleteName, onClose, onCreate }: 
     try {
       setCode(await onCreate());
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to create an invite code.");
+      setError(getErrorMessage(caught, "Unable to create an invite code."));
     } finally {
       setBusy(false);
     }

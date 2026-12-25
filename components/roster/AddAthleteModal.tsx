@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { getErrorMessage } from "@/lib/errors";
 
 interface Props {
   visible: boolean;
@@ -30,7 +31,7 @@ export function AddAthleteModal({ visible, onClose, onSave }: Props) {
       await onSave(trimmed);
       close();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to add athlete.");
+      setError(getErrorMessage(caught, "Unable to add athlete."));
     } finally {
       setSaving(false);
     }

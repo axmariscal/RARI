@@ -6,6 +6,7 @@ import type { AccountRole, Athlete, LocalData, Workout, WorkoutActivityType } fr
 import { addDays, toISODate } from "@/lib/mileage";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { uploadCompressedAvatar } from "@/lib/avatarStorage";
+import { getErrorMessage } from "@/lib/errors";
 
 const STORAGE_KEY = "@stride-coach/local-data-v1";
 const DEMO_SEED_VERSION_KEY = "@stride-coach/demo-seed-version";
@@ -69,6 +70,38 @@ function normalizeWorkout(workout: {
     actual_miles: workout.actual_miles == null ? null : Number(workout.actual_miles),
     completed_at: workout.completed_at ?? null
   };
+}
+
+function toInviteError(error: { code: string }) {
+  return error.code === "23505" ? new Error("This login is already connected to another athlete profile.") : error;
+}
+
+const WORKOUT_COLUMNS = "id, athlete_id, date, activity_type, planned_miles, notes, actual_miles, completed_at";
+const PAGE_SIZE = 1000;
+
+/** Supabase caps how many rows one request returns, so keep asking until every workout is loaded. */
+async function fetchAllWorkouts(athleteIds: string[]): Promise<Workout[]> {
+  if (!supabase || athleteIds.length === 0) return [];
+  const byId = new Map<string, Workout>();
+  let received = 0;
+  let total = Infinity;
+  while (received < total) {
+    const { data, count, error } = await supabase
+      .from("workouts")
+      .select(WORKOUT_COLUMNS, { count: "exact" })
+      .in("athlete_id", athleteIds)
+      .order("date")
+      .order("id")
+      .range(received, received + PAGE_SIZE - 1);
+    // Rows were deleted while loading, so there is no next page.
+    if (error?.code === "PGRST103") break;
+    if (error) throw error;
+    if (data.length === 0) break;
+    data.forEach((row) => byId.set(row.id, normalizeWorkout(row)));
+    received += data.length;
+    total = count ?? Infinity;
+  }
+  return [...byId.values()];
 }
 
 function makeDemoData(): LocalData {
@@ -209,8 +242,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (pendingInvite) {
         const { error: redeemError } = await supabase.rpc("redeem_athlete_invite", { p_code: pendingInvite });
         if (redeemError) {
-          if (redeemError.code === "P0001") await AsyncStorage.removeItem(PENDING_ATHLETE_INVITE_KEY);
-          throw redeemError;
+          // These can never succeed on a retry, so stop trying the saved code.
+          if (redeemError.code === "P0001" || redeemError.code === "23505") await AsyncStorage.removeItem(PENDING_ATHLETE_INVITE_KEY);
+          throw toInviteError(redeemError);
         }
         await AsyncStorage.removeItem(PENDING_ATHLETE_INVITE_KEY);
         roles.add("athlete");
@@ -228,24 +262,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (ownAthleteResult.error) throw ownAthleteResult.error;
       const profile = ownAthleteResult.data as Athlete | null;
 
-      const [coachWorkoutsResult, athleteWorkoutsResult] = await Promise.all([
-        roles.has("coach") && coachAthletesResult.data?.length
-          ? supabase.from("workouts").select("id, athlete_id, date, activity_type, planned_miles, notes, actual_miles, completed_at").in("athlete_id", coachAthletesResult.data.map((athlete) => athlete.id)).order("date")
-          : Promise.resolve({ data: [], error: null }),
-        profile
-          ? supabase.from("workouts").select("id, athlete_id, date, activity_type, planned_miles, notes, actual_miles, completed_at").eq("athlete_id", profile.id).order("date")
-          : Promise.resolve({ data: [], error: null })
+      const [coachWorkouts, ownWorkouts] = await Promise.all([
+        fetchAllWorkouts((coachAthletesResult.data ?? []).map((athlete) => athlete.id)),
+        fetchAllWorkouts(profile ? [profile.id] : [])
       ]);
-      if (coachWorkoutsResult.error) throw coachWorkoutsResult.error;
-      if (athleteWorkoutsResult.error) throw athleteWorkoutsResult.error;
 
-      const normalizeWorkouts = (data: typeof coachWorkoutsResult.data) => (data ?? []).map((workout) => normalizeWorkout(workout));
       const roleList = [...roles];
       setAccountRoles(roleList);
       setAthleteProfile(profile);
       setAthletes(coachAthletesResult.data ?? []);
-      setWorkouts(normalizeWorkouts(coachWorkoutsResult.data));
-      setAthleteWorkouts(normalizeWorkouts(athleteWorkoutsResult.data));
+      setWorkouts(coachWorkouts);
+      setAthleteWorkouts(ownWorkouts);
       await AsyncStorage.setItem(`${ACTIVE_ACCOUNT_ROLE_KEY}${userId}`, requestedRole);
       await AsyncStorage.removeItem(PENDING_ACCOUNT_ROLE_KEY);
       loadedUserId.current = userId;
@@ -277,7 +304,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setSession(data.session);
         if (data.session) await loadSupabaseData(data.session.user.id);
       } catch (caught) {
-        if (active) setError(caught instanceof Error ? caught.message : "Unable to load your coaching data.");
+        if (active) setError(getErrorMessage(caught, "Unable to load your coaching data."));
       } finally {
         if (active) setLoading(false);
       }
@@ -295,7 +322,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if (isNewSignIn) setLoading(true);
           setTimeout(() => {
             void loadSupabaseData(nextSession.user.id, isNewSignIn).catch((caught: unknown) => {
-              setError(caught instanceof Error ? caught.message : "Unable to load your coaching data.");
+              setError(getErrorMessage(caught, "Unable to load your coaching data."));
               setLoading(false);
             });
           }, 0);
@@ -357,7 +384,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!supabase || !session) throw new Error("Sign in before redeeming an athlete invite.");
     await AsyncStorage.setItem(PENDING_ACCOUNT_ROLE_KEY, "athlete");
     const { error: redeemError } = await supabase.rpc("redeem_athlete_invite", { p_code: code.trim().toLowerCase() });
-    if (redeemError) throw redeemError;
+    if (redeemError) throw toInviteError(redeemError);
     await AsyncStorage.removeItem(PENDING_ATHLETE_INVITE_KEY);
     setActiveRoleState("athlete");
     await loadSupabaseData(session.user.id);
@@ -480,7 +507,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             { athlete_id: athleteId, date, activity_type: activityType, planned_miles: plannedMiles, notes },
             { onConflict: "athlete_id,date" }
           )
-          .select("id, athlete_id, date, activity_type, planned_miles, notes, actual_miles, completed_at")
+          .select(WORKOUT_COLUMNS)
           .single();
         if (upsertError) throw upsertError;
         const saved = normalizeWorkout(data);
@@ -517,39 +544,42 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [athletes, persistDemo, session, workouts]);
 
   const removeWorkout = useCallback(async (athleteId: string, date: string) => {
-    const existing = workouts.find((workout) => workout.athlete_id === athleteId && workout.date === date);
-    if (!existing) return;
-
-    if (existing.completed_at && existing.activity_type === "run") {
-      const retained: Workout = { ...existing, planned_miles: null, notes: "" };
-      if (supabase && session) {
-        const { data, error: updateError } = await supabase
-          .from("workouts")
-          .update({ planned_miles: null, notes: "" })
-          .eq("id", existing.id)
-          .select("id, athlete_id, date, activity_type, planned_miles, notes, actual_miles, completed_at")
-          .single();
-        if (updateError) throw updateError;
-        const saved = normalizeWorkout(data);
-        setWorkouts((current) => current.map((workout) => workout.id === existing.id ? saved : workout));
-      } else {
-        const next = workouts.map((workout) => workout.id === existing.id ? retained : workout);
-        await persistDemo(athletes, next);
-        setWorkouts(next);
-      }
-      return;
-    }
+    const isTarget = (workout: Workout) => workout.athlete_id === athleteId && workout.date === date;
 
     if (supabase && session) {
-      const { error: deleteError } = await supabase
+      // Let the database decide whether the run was logged: the athlete may have
+      // finished it after this screen loaded, and that log must survive.
+      const { data: deleted, error: deleteError } = await supabase
         .from("workouts")
         .delete()
         .eq("athlete_id", athleteId)
-        .eq("date", date);
+        .eq("date", date)
+        .is("completed_at", null)
+        .select("id");
       if (deleteError) throw deleteError;
+
+      let retained: Workout | null = null;
+      if (deleted.length === 0) {
+        const { data, error: updateError } = await supabase
+          .from("workouts")
+          .update({ planned_miles: null, notes: "" })
+          .eq("athlete_id", athleteId)
+          .eq("date", date)
+          .not("completed_at", "is", null)
+          .select(WORKOUT_COLUMNS)
+          .maybeSingle();
+        if (updateError) throw updateError;
+        retained = data ? normalizeWorkout(data) : null;
+      }
+      setWorkouts((current) => [...current.filter((workout) => !isTarget(workout)), ...(retained ? [retained] : [])]);
+      return;
     }
-    const next = workouts.filter((workout) => !(workout.athlete_id === athleteId && workout.date === date));
-    if (!supabase || !session) await persistDemo(athletes, next);
+
+    const next = workouts.flatMap((workout) => {
+      if (!isTarget(workout)) return [workout];
+      return workout.completed_at ? [{ ...workout, planned_miles: null, notes: "" }] : [];
+    });
+    await persistDemo(athletes, next);
     setWorkouts(next);
   }, [athletes, persistDemo, session, workouts]);
 
@@ -571,7 +601,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         actual_miles: completed ? actualMiles : null
       })
       .eq("id", workoutId)
-      .select("id, athlete_id, date, activity_type, planned_miles, notes, actual_miles, completed_at")
+      .select(WORKOUT_COLUMNS)
       .single();
     if (updateError) throw updateError;
     const saved = normalizeWorkout(data);
@@ -619,7 +649,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             })),
             { onConflict: "athlete_id,date" }
           )
-          .select("id, athlete_id, date, activity_type, planned_miles, notes, actual_miles, completed_at");
+          .select(WORKOUT_COLUMNS);
         if (upsertError) throw upsertError;
         savedWorkouts = (data ?? []).map((workout) => normalizeWorkout(workout));
       }

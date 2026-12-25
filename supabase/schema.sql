@@ -253,8 +253,11 @@ create trigger protect_athlete_workout_plans
   for each row execute function public.prevent_athlete_workout_plan_changes();
 
 revoke all on public.athlete_invites from anon, authenticated;
-revoke update on public.athletes from authenticated;
-grant select, insert, delete on public.athletes to authenticated;
+-- Coaches may only set a name. Linking a login (auth_user_id) has to go through
+-- redeem_athlete_invite, so nobody can attach an athlete to someone else's account.
+revoke insert, update on public.athletes from anon, authenticated;
+grant select, delete on public.athletes to authenticated;
+grant insert (coach_id, name) on public.athletes to authenticated;
 grant update (avatar_url) on public.athletes to authenticated;
 grant select, insert, update, delete on public.workouts to authenticated;
 

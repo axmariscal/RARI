@@ -3,6 +3,7 @@ import { AccessibilityInfo, Text, View } from "react-native";
 import { AnnouncementCard } from "@/components/messages/AnnouncementCard";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import type { Announcement } from "@/types";
+import { getErrorMessage } from "@/lib/errors";
 
 interface Props {
   announcement: Announcement;
@@ -23,7 +24,7 @@ export function AthleteAnnouncement({ announcement, confirmed, needsConfirmation
       await onConfirm(announcement.id);
       AccessibilityInfo.announceForAccessibility("Confirmed");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "That wasn’t saved. Try again.");
+      setError(getErrorMessage(caught, "That wasn’t saved. Try again."));
     } finally {
       setSaving(false);
     }

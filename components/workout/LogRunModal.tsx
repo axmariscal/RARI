@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, Text, TextInput, View } from "react-native";
 import type { Workout } from "@/types";
 import { formatMiles } from "@/lib/mileage";
+import { getErrorMessage } from "@/lib/errors";
 
 interface Props {
   visible: boolean;
@@ -35,7 +36,7 @@ export function LogRunModal({ visible, workout, onClose, onSave }: Props) {
       await onSave(true, actualMiles);
       onClose();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to save this run.");
+      setError(getErrorMessage(caught, "Unable to save this run."));
     } finally {
       setSaving(false);
     }
@@ -48,7 +49,7 @@ export function LogRunModal({ visible, workout, onClose, onSave }: Props) {
       await onSave(false, null);
       onClose();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to update this run.");
+      setError(getErrorMessage(caught, "Unable to update this run."));
     } finally {
       setSaving(false);
     }
