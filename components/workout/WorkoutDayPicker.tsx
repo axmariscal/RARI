@@ -143,9 +143,9 @@ export function WorkoutDayPicker({
               accessibilityState={{ selected }}
               onPress={() => chooseDoubleThresholdMode(mode)}
               disabled={mode === "double" && selectedDays.length < 2}
-              className={`flex-1 items-center rounded-2xl border px-3 py-3 ${selected ? "border-magenta bg-[#FFF0F7]" : "border-[#EBDCE5] bg-white"}`}
+              className={`flex-1 items-center rounded-2xl border px-3 py-3 ${selected ? "border-accent bg-accent-soft" : "border-line-strong bg-surface"}`}
             >
-              <Text className={`font-semibold ${selected ? "text-magenta" : "text-ink"}`}>{label}</Text>
+              <Text className={`font-semibold ${selected ? "text-accent" : "text-ink"}`}>{label}</Text>
             </Pressable>
           );
         })}
@@ -165,18 +165,18 @@ export function WorkoutDayPicker({
                   accessibilityLabel={`${weekdays[day]} double-threshold day`}
                   accessibilityState={{ selected }}
                   onPress={() => toggleDoubleThresholdDay(day)}
-                  className={`flex-1 items-center rounded-xl border py-3 ${selected ? "border-magenta bg-[#FFF0F7]" : "border-[#EBDCE5] bg-white"}`}
+                  className={`flex-1 items-center rounded-xl border py-3 ${selected ? "border-accent bg-accent-soft" : "border-line-strong bg-surface"}`}
                 >
-                  <Text className={`text-xs font-semibold ${selected ? "text-magenta" : "text-ink"}`}>{weekdays[day].slice(0, 3)}</Text>
+                  <Text className={`text-xs font-semibold ${selected ? "text-accent" : "text-ink"}`}>{weekdays[day].slice(0, 3)}</Text>
                 </Pressable>
               );
             })}
           </View>
           {doubleThresholdMode === "single" && doubleThresholdDays.length !== 1 ? (
-            <Text className="mt-2 text-xs font-medium text-magenta">Choose one workout day.</Text>
+            <Text className="mt-2 text-xs font-medium text-accent">Choose one workout day.</Text>
           ) : null}
           {doubleThresholdMode === "double" && doubleThresholdDays.length !== 2 ? (
-            <Text className="mt-2 text-xs font-medium text-magenta">Choose two workout days.</Text>
+            <Text className="mt-2 text-xs font-medium text-accent">Choose two workout days.</Text>
           ) : null}
         </>
       ) : null}
@@ -198,9 +198,9 @@ export function WorkoutDayPicker({
                 if (countMode === "preset" && count === option) return;
                 setWorkoutCount(option, "preset", presetDays[option]);
               }}
-              className={`flex-1 items-center rounded-2xl border px-2 py-3 ${selected ? "border-magenta bg-[#FFF0F7]" : "border-[#EBDCE5] bg-white"}`}
+              className={`flex-1 items-center rounded-2xl border px-2 py-3 ${selected ? "border-accent bg-accent-soft" : "border-line-strong bg-surface"}`}
             >
-              <Text className={`font-semibold ${selected ? "text-magenta" : "text-ink"}`}>{option}</Text>
+              <Text className={`font-semibold ${selected ? "text-accent" : "text-ink"}`}>{option}</Text>
             </Pressable>
           );
         })}
@@ -213,14 +213,14 @@ export function WorkoutDayPicker({
             onCustomCountChange(String(customCount));
             setWorkoutCount(customCount as QualityWorkoutCount, "custom", selectedDays.slice(0, customCount));
           }}
-          className={`items-center rounded-2xl border px-4 py-3 ${countMode === "custom" ? "border-magenta bg-[#FFF0F7]" : "border-[#EBDCE5] bg-white"}`}
+          className={`items-center rounded-2xl border px-4 py-3 ${countMode === "custom" ? "border-accent bg-accent-soft" : "border-line-strong bg-surface"}`}
         >
-          <Text className={`font-semibold ${countMode === "custom" ? "text-magenta" : "text-ink"}`}>Custom</Text>
+          <Text className={`font-semibold ${countMode === "custom" ? "text-accent" : "text-ink"}`}>Custom</Text>
         </Pressable>
       </View>
 
       {countMode === "custom" ? (
-        <View className="mt-3 flex-row items-center rounded-2xl border border-[#EBDCE5] bg-[#FFFAFC] px-4">
+        <View className="mt-3 flex-row items-center rounded-2xl border border-line-strong bg-panel px-4">
           <TextInput
             value={customCountValue}
             onChangeText={setCustomCountValue}
@@ -234,7 +234,7 @@ export function WorkoutDayPicker({
         </View>
       ) : null}
       {countMode === "custom" && !/^[1-5]$/.test(customCountValue) ? (
-        <Text className="mt-2 text-xs font-medium text-magenta">Enter a whole number from 1 to 5.</Text>
+        <Text className="mt-2 text-xs font-medium text-accent">Enter a whole number from 1 to 5.</Text>
       ) : null}
       {count === 0 ? (
         <Text className="mt-3 text-xs leading-5 text-muted">The template still includes long runs and easy mileage, but no quality workouts.</Text>
@@ -258,9 +258,9 @@ export function WorkoutDayPicker({
                   accessibilityState={{ selected, disabled }}
                   disabled={disabled}
                   onPress={() => toggleWorkoutDay(index)}
-                  className={`flex-1 items-center rounded-xl border py-3 ${selected ? "border-magenta bg-[#FFF0F7]" : disabled ? "border-[#F0E2EA] bg-[#F8F4F6]" : "border-[#EBDCE5] bg-white"}`}
+                  className={`flex-1 items-center rounded-xl border py-3 ${selected ? "border-accent bg-accent-soft" : disabled ? "border-line bg-control" : "border-line-strong bg-surface"}`}
                 >
-                  <Text className={`text-xs font-semibold ${selected ? "text-magenta" : disabled ? "text-muted/50" : "text-ink"}`}>{day.slice(0, 3)}</Text>
+                  <Text className={`text-xs font-semibold ${selected ? "text-accent" : disabled ? "text-faint" : "text-ink"}`}>{day.slice(0, 3)}</Text>
                 </Pressable>
               );
             })}
@@ -269,13 +269,13 @@ export function WorkoutDayPicker({
             <Text className="mt-2 text-xs leading-5 text-muted">Days selected as rest days are unavailable for workouts.</Text>
           ) : null}
           {selectedDays.length < count ? (
-            <Text className="mt-2 text-xs font-medium text-magenta">Select {count - selectedDays.length} more {count - selectedDays.length === 1 ? "day" : "days"}.</Text>
+            <Text className="mt-2 text-xs font-medium text-accent">Select {count - selectedDays.length} more {count - selectedDays.length === 1 ? "day" : "days"}.</Text>
           ) : selectedDays.length > count ? (
-            <Text className="mt-2 text-xs font-medium text-magenta">Remove {selectedDays.length - count} selected {selectedDays.length - count === 1 ? "day" : "days"} to continue.</Text>
+            <Text className="mt-2 text-xs font-medium text-accent">Remove {selectedDays.length - count} selected {selectedDays.length - count === 1 ? "day" : "days"} to continue.</Text>
           ) : null}
 
           {doubleThresholdCollapsible ? (
-            <View className="mt-5 rounded-2xl border border-[#EBDCE5] bg-[#FFFAFC] px-4">
+            <View className="mt-5 rounded-2xl border border-line-strong bg-panel px-4">
               <Pressable
                 accessibilityRole="button"
                 accessibilityState={{ expanded: thresholdOptionsExpanded }}
@@ -293,9 +293,9 @@ export function WorkoutDayPicker({
                       : `Double-threshold · ${doubleThresholdDays.length} ${doubleThresholdDays.length === 1 ? "day" : "days"}`}
                   </Text>
                 </View>
-                <Text className="text-lg font-semibold text-magenta">{thresholdOptionsExpanded ? "−" : "+"}</Text>
+                <Text className="text-lg font-semibold text-accent">{thresholdOptionsExpanded ? "−" : "+"}</Text>
               </Pressable>
-              {thresholdOptionsExpanded ? <View className="border-t border-[#EBDCE5] pb-4">{doubleThresholdControls}</View> : null}
+              {thresholdOptionsExpanded ? <View className="border-t border-line-strong pb-4">{doubleThresholdControls}</View> : null}
             </View>
           ) : doubleThresholdControls}
         </View>

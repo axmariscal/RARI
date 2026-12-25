@@ -4,6 +4,7 @@ import { useFonts } from "expo-font";
 import { Redirect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppData } from "@/lib/AppContext";
+import { useTheme } from "@/theme";
 import type { AccountRole } from "@/types";
 import { getErrorMessage } from "@/lib/errors";
 
@@ -73,22 +74,22 @@ function AccessScreen({ fontLoaded }: { fontLoaded: boolean }) {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#FFF7FA", overflow: Platform.OS === "web" ? "scroll" : "visible" }}>
+    <SafeAreaView className="bg-canvas" style={{ flex: 1, overflow: Platform.OS === "web" ? "scroll" : "visible" }}>
       <ScrollView style={{ flex: 1 }} contentContainerClassName="flex-grow justify-center px-6 py-10">
         <View className="mx-auto w-full max-w-md">
-          <View className="mb-8 h-14 w-14 items-center justify-center rounded-2xl bg-magenta">
+          <View className="mb-8 h-14 w-14 items-center justify-center rounded-2xl bg-primary">
             <RariMark size={56} fontLoaded={fontLoaded} />
           </View>
           <Text className="text-3xl font-bold text-ink">{creating ? selectedRole === "athlete" ? "Join your team" : "Create your coach account" : "Welcome back"}</Text>
           <Text className="mt-3 text-base leading-6 text-muted">{creating && selectedRole === "athlete" ? "Create an account with the one-time invite code from your coach." : selectedRole === "athlete" ? "Sign in to view your coach's training schedule." : "Sign in to manage your coaching roster and schedule."}</Text>
-          <View className="mt-6 flex-row rounded-full bg-[#F4E8EF] p-1">
+          <View className="mt-6 flex-row rounded-full bg-control p-1">
             {(["coach", "athlete"] as const).map((role) => (
               <Pressable
                 key={role}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: selectedRole === role }}
                 onPress={() => { setSelectedRole(role); setError(null); setNotice(null); }}
-                className={`flex-1 items-center rounded-full py-2 ${selectedRole === role ? "bg-white" : ""}`}
+                className={`flex-1 items-center rounded-full py-2 ${selectedRole === role ? "bg-raised" : ""}`}
               >
                 <Text className={`text-sm font-semibold capitalize ${selectedRole === role ? "text-ink" : "text-muted"}`}>{role}</Text>
               </Pressable>
@@ -103,21 +104,21 @@ function AccessScreen({ fontLoaded }: { fontLoaded: boolean }) {
                 autoCapitalize="none"
                 autoCorrect={false}
                 placeholder="Paste the code from your coach"
-                className="h-14 rounded-2xl border border-[#EBDCE5] bg-white px-4 font-mono text-ink"
+                className="h-14 rounded-2xl border border-line-strong bg-surface px-4 font-mono text-ink"
               />
             </>
           ) : null}
           <Text className="mb-2 mt-8 text-sm font-semibold text-ink">Email</Text>
-          <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" className="h-14 rounded-2xl border border-[#EBDCE5] bg-white px-4 text-ink" />
+          <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" className="h-14 rounded-2xl border border-line-strong bg-surface px-4 text-ink" />
           <Text className="mb-2 mt-5 text-sm font-semibold text-ink">Password</Text>
-          <TextInput value={password} onChangeText={setPassword} secureTextEntry className="h-14 rounded-2xl border border-[#EBDCE5] bg-white px-4 text-ink" />
-          {error || appError ? <Text accessibilityRole="alert" className="mt-3 text-sm text-red-600">{error ?? appError}</Text> : null}
-          {notice ? <Text accessibilityRole="alert" className="mt-3 text-sm text-magenta">{notice}</Text> : null}
-          <Pressable disabled={busy} onPress={() => void submit()} className="mt-6 h-14 items-center justify-center rounded-full bg-magenta">
+          <TextInput value={password} onChangeText={setPassword} secureTextEntry className="h-14 rounded-2xl border border-line-strong bg-surface px-4 text-ink" />
+          {error || appError ? <Text accessibilityRole="alert" className="mt-3 text-sm text-danger">{error ?? appError}</Text> : null}
+          {notice ? <Text accessibilityRole="alert" className="mt-3 text-sm text-accent">{notice}</Text> : null}
+          <Pressable disabled={busy} onPress={() => void submit()} className="mt-6 h-14 items-center justify-center rounded-full bg-primary">
             <Text className="font-semibold text-white">{busy ? "Please wait…" : creating ? "Create account" : "Sign in"}</Text>
           </Pressable>
           <Pressable onPress={() => { setCreating(!creating); setError(null); setNotice(null); }} className="mt-5 items-center py-2">
-            <Text className="text-sm font-semibold text-magenta">{creating ? "Already have an account? Sign in" : "New to Rari? Create an account"}</Text>
+            <Text className="text-sm font-semibold text-accent">{creating ? "Already have an account? Sign in" : "New to Rari? Create an account"}</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -167,10 +168,10 @@ function AccountSetupScreen({ message }: { message: string }) {
           autoCapitalize="none"
           autoCorrect={false}
           placeholder="Paste the code from your coach"
-          className="h-14 rounded-2xl border border-[#EBDCE5] bg-white px-4 font-mono text-ink"
+          className="h-14 rounded-2xl border border-line-strong bg-surface px-4 font-mono text-ink"
         />
-        {error ? <Text accessibilityRole="alert" className="mt-3 text-sm text-red-600">{error}</Text> : null}
-        <Pressable disabled={busy} onPress={() => void redeem()} className="mt-5 h-12 items-center justify-center rounded-full bg-magenta">
+        {error ? <Text accessibilityRole="alert" className="mt-3 text-sm text-danger">{error}</Text> : null}
+        <Pressable disabled={busy} onPress={() => void redeem()} className="mt-5 h-12 items-center justify-center rounded-full bg-primary">
           <Text className="font-semibold text-white">{busy ? "Connecting…" : "Connect athlete profile"}</Text>
         </Pressable>
         <Pressable onPress={() => void leaveAccount()} className="mt-4 items-center py-2">
@@ -178,7 +179,7 @@ function AccountSetupScreen({ message }: { message: string }) {
         </Pressable>
         {accountRoles.includes("coach") ? (
           <Pressable onPress={() => void setActiveRole("coach").catch((caught: unknown) => setError(getErrorMessage(caught, "Unable to switch workspace.")))} className="mt-2 items-center py-2">
-            <Text className="text-sm font-semibold text-magenta">Switch to coach workspace</Text>
+            <Text className="text-sm font-semibold text-accent">Switch to coach workspace</Text>
           </Pressable>
         ) : null}
       </View>
@@ -187,6 +188,7 @@ function AccountSetupScreen({ message }: { message: string }) {
 }
 
 export default function EntryScreen() {
+  const theme = useTheme();
   const [fontLoaded, fontError] = useFonts({
     RariGaramondMark: require("../assets/fonts/StempelGaramondLTStd-BoldItalic.otf")
   });
@@ -197,7 +199,7 @@ export default function EntryScreen() {
   }, [fontError]);
 
   if (loading) {
-    return <View className="flex-1 items-center justify-center bg-canvas"><ActivityIndicator size="large" color="#701A50" /></View>;
+    return <View className="flex-1 items-center justify-center bg-canvas"><ActivityIndicator size="large" color={theme.accent} /></View>;
   }
   if (!demoMode && !session) return <AccessScreen fontLoaded={fontLoaded} />;
   if (activeRole === "athlete") {

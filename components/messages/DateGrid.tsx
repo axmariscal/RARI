@@ -25,14 +25,14 @@ export function DateGrid({ value, onChange }: Props) {
   };
 
   return (
-    <View className="rounded-2xl border border-[#EBDCE5] bg-[#FFFAFC] p-3">
+    <View className="rounded-2xl border border-line-strong bg-panel p-3">
       <View className="flex-row items-center justify-between">
         <Pressable disabled={isThisMonth} accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => changeMonth(-1)} className="h-11 w-11 items-center justify-center">
-          <Text className={`text-2xl ${isThisMonth ? "text-[#D6C8D1]" : "text-magenta"}`}>‹</Text>
+          <Text className={`text-2xl ${isThisMonth ? "text-faint" : "text-accent"}`}>‹</Text>
         </Pressable>
         <Text className="font-semibold text-ink">{fromISODate(month).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => changeMonth(1)} className="h-11 w-11 items-center justify-center">
-          <Text className="text-2xl text-magenta">›</Text>
+          <Text className="text-2xl text-accent">›</Text>
         </Pressable>
       </View>
       <View className="flex-row">
@@ -54,8 +54,8 @@ export function DateGrid({ value, onChange }: Props) {
                 onPress={() => onChange(date)}
                 className="h-11 flex-1 items-center justify-center"
               >
-                <View className={`h-9 w-9 items-center justify-center rounded-full ${selected ? "bg-magenta" : ""}`}>
-                  <Text className={`text-sm font-medium ${selected ? "text-white" : past ? "text-[#C9B8C2]" : date === today ? "text-magenta" : "text-ink"}`}>{fromISODate(date).getDate()}</Text>
+                <View className={`h-9 w-9 items-center justify-center rounded-full ${selected ? "bg-primary" : ""}`}>
+                  <Text className={`text-sm font-medium ${selected ? "text-white" : past ? "text-faint" : date === today ? "text-accent" : "text-ink"}`}>{fromISODate(date).getDate()}</Text>
                 </View>
               </Pressable>
             );

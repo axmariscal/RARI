@@ -45,15 +45,15 @@ export function CoachMessages() {
               const confirmed = connected.length - waiting.length;
               return (
                 <AnnouncementCard key={announcement.id} announcement={announcement}>
-                  <View className="mt-4 flex-row items-center justify-between gap-3 border-t border-[#F0E2EA] pt-3">
+                  <View className="mt-4 flex-row items-center justify-between gap-3 border-t border-line pt-3">
                     <View className="min-w-0 flex-1">
                       <Text className="text-sm font-semibold text-ink">
                         {connected.length ? `Confirmed by ${confirmed} of ${connected.length}` : "No connected athletes yet"}
                       </Text>
                       {connected.length && waiting.length ? <Text numberOfLines={2} className="mt-0.5 text-sm text-muted">{describeWaiting(waiting.map((athlete) => athlete.name))}</Text> : null}
                     </View>
-                    <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${announcement.title}`} onPress={() => open(announcement)} className="h-11 justify-center rounded-full bg-[#F4E8EF] px-5 active:opacity-80">
-                      <Text className="text-sm font-semibold text-magenta">Edit</Text>
+                    <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${announcement.title}`} onPress={() => open(announcement)} className="h-11 justify-center rounded-full bg-control px-5 active:opacity-80">
+                      <Text className="text-sm font-semibold text-accent">Edit</Text>
                     </Pressable>
                   </View>
                 </AnnouncementCard>
@@ -61,7 +61,7 @@ export function CoachMessages() {
             })}
           </View>
         ) : loading || error ? null : (
-          <View className="items-center rounded-3xl border border-dashed border-[#E5C8D7] bg-white px-6 py-12">
+          <View className="items-center rounded-3xl border border-dashed border-line-strong bg-surface px-6 py-12">
             <Text className="text-lg font-bold text-ink">No messages yet</Text>
             <Text className="mb-5 mt-2 max-w-sm text-center text-sm leading-5 text-muted">Send practice changes and race details to everyone at once, and see who has confirmed.</Text>
             <PrimaryButton label="Message your team" onPress={() => open()} />

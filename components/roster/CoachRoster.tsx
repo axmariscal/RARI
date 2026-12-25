@@ -38,7 +38,7 @@ export function CoachRoster() {
             <RosterGroup title={attention.length ? "Everyone else" : "All on track"} entries={others} onSelect={openAthlete} />
           </>
         ) : (
-          <View className="items-center rounded-3xl border border-dashed border-[#E5C8D7] bg-white px-6 py-12">
+          <View className="items-center rounded-3xl border border-dashed border-line-strong bg-surface px-6 py-12">
             <Text className="text-lg font-bold text-ink">Your roster starts here</Text>
             <Text className="mb-5 mt-2 max-w-sm text-center text-sm leading-5 text-muted">Add your first athlete, then plan their week and invite them to connect.</Text>
             <PrimaryButton label="Add your first athlete" onPress={() => setAddVisible(true)} />

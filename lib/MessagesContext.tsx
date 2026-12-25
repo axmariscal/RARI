@@ -42,8 +42,8 @@ function makeDemoAnnouncements(athleteIds: string[]): Announcement[] {
   return [{
     id: "demo-announcement-1",
     category: "practice",
-    title: "Saturday practice moved to Riverside Park",
-    body: "The track is closed this weekend. Meet by the north parking lot and bring trail shoes.",
+    title: "Practice moved to Riverside Park",
+    body: "The track is closed. Meet by the north parking lot and bring trail shoes.",
     event_date: addDays(toISODate(new Date()), 3),
     event_time: "07:30",
     location: "Riverside Park",

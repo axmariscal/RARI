@@ -26,7 +26,7 @@ export function AthleteMessages() {
           ))}
         </View>
       ) : loading || error ? null : (
-        <View className="items-center rounded-3xl border border-dashed border-[#E5C8D7] bg-white px-6 py-12">
+        <View className="items-center rounded-3xl border border-dashed border-line-strong bg-surface px-6 py-12">
           <Text className="text-lg font-bold text-ink">No messages yet</Text>
           <Text className="mt-2 max-w-sm text-center text-sm leading-5 text-muted">Practice changes and race details from your coach will show up here.</Text>
         </View>

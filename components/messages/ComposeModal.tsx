@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import { DateGrid } from "@/components/messages/DateGrid";
 import { announcementCategories, formatEvent, parseClock } from "@/lib/announcements";
+import { useTheme } from "@/theme";
 import type { Announcement, AnnouncementCategory, AnnouncementDraft } from "@/types";
 import { getErrorMessage } from "@/lib/errors";
 
@@ -16,7 +17,7 @@ interface Props {
   onDelete: (id: string) => Promise<void>;
 }
 
-const inputClass = "rounded-2xl border border-[#EBDCE5] bg-[#FFFAFC] px-4 text-base text-ink";
+const inputClass = "rounded-2xl border border-line-strong bg-panel px-4 text-base text-ink";
 
 function describeReach(reachable: number, total: number): string {
   if (total === 0) return "Add athletes to your roster to reach them here.";
@@ -26,6 +27,7 @@ function describeReach(reachable: number, total: number): string {
 }
 
 export function ComposeModal({ visible, announcement, athleteCount, reachableCount, onClose, onSave, onDelete }: Props) {
+  const theme = useTheme();
   const [category, setCategory] = useState<AnnouncementCategory>("practice");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -98,7 +100,7 @@ export function ComposeModal({ visible, announcement, athleteCount, reachableCou
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1 justify-end bg-black/40 md:justify-center md:px-6">
         <Pressable className="absolute inset-0" onPress={onClose} accessibilityLabel="Close message" />
-        <View className="max-h-[92%] rounded-t-[32px] bg-white md:mx-auto md:w-full md:max-w-xl md:rounded-[32px]">
+        <View className="max-h-[92%] rounded-t-[32px] bg-surface md:mx-auto md:w-full md:max-w-xl md:rounded-[32px]">
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="px-6 pb-4 pt-6 md:px-8">
             <Text accessibilityRole="header" className="text-2xl font-bold text-ink">{announcement ? "Edit message" : "Message your team"}</Text>
             <Text className="mt-1 text-sm leading-5 text-muted">
@@ -114,60 +116,60 @@ export function ComposeModal({ visible, announcement, athleteCount, reachableCou
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
                     onPress={() => setCategory(item.value)}
-                    className={`h-11 flex-1 items-center justify-center rounded-xl border ${selected ? "border-magenta bg-[#FFF0F7]" : "border-[#EBDCE5] bg-white"}`}
+                    className={`h-11 flex-1 items-center justify-center rounded-xl border ${selected ? "border-accent bg-accent-soft" : "border-line-strong bg-surface"}`}
                   >
-                    <Text className={`text-sm font-semibold ${selected ? "text-magenta" : "text-ink"}`}>{item.label}</Text>
+                    <Text className={`text-sm font-semibold ${selected ? "text-accent" : "text-ink"}`}>{item.label}</Text>
                   </Pressable>
                 );
               })}
             </View>
 
             <Text className="mb-2 mt-5 text-sm font-semibold text-ink">Title</Text>
-            <TextInput value={title} onChangeText={setTitle} maxLength={120} placeholder="e.g. Practice moved to Riverside Park" placeholderTextColor="#806D78" accessibilityLabel="Title" className={`h-14 ${inputClass}`} />
+            <TextInput value={title} onChangeText={setTitle} maxLength={120} placeholder="e.g. Practice moved to Riverside Park" placeholderTextColor={theme.muted} accessibilityLabel="Title" className={`h-14 ${inputClass}`} />
             <Text className="mb-2 mt-5 text-sm font-semibold text-ink">Message (optional)</Text>
-            <TextInput value={body} onChangeText={setBody} maxLength={2000} multiline textAlignVertical="top" placeholder="e.g. What to bring, where to park, who to call" placeholderTextColor="#806D78" accessibilityLabel="Message" className={`min-h-[96px] py-3 leading-6 ${inputClass}`} />
+            <TextInput value={body} onChangeText={setBody} maxLength={2000} multiline textAlignVertical="top" placeholder="e.g. What to bring, where to park, who to call" placeholderTextColor={theme.muted} accessibilityLabel="Message" className={`min-h-[96px] py-3 leading-6 ${inputClass}`} />
 
             <View className="mt-5 min-h-11 flex-row items-center justify-between">
               <Text className="text-base font-semibold text-ink">Date, time and place</Text>
-              <Switch value={hasEvent} onValueChange={setHasEvent} accessibilityLabel="Add date, time and place" trackColor={{ true: "#701A50", false: "#E5D3DE" }} thumbColor="#FFFFFF" />
+              <Switch value={hasEvent} onValueChange={setHasEvent} accessibilityLabel="Add date, time and place" trackColor={{ true: theme.primary, false: theme.track }} thumbColor="#FFFFFF" />
             </View>
             {hasEvent ? (
               <View className="mt-2 gap-3">
                 <DateGrid value={date} onChange={setDate} />
                 <View className="flex-row gap-2">
-                  <TextInput value={clock} onChangeText={setClock} maxLength={5} keyboardType="numbers-and-punctuation" placeholder="Time, e.g. 7:30" placeholderTextColor="#806D78" accessibilityLabel="Time" className={`h-14 flex-1 ${inputClass}`} />
+                  <TextInput value={clock} onChangeText={setClock} maxLength={5} keyboardType="numbers-and-punctuation" placeholder="Time, e.g. 7:30" placeholderTextColor={theme.muted} accessibilityLabel="Time" className={`h-14 flex-1 ${inputClass}`} />
                   {(["AM", "PM"] as const).map((item) => {
                     const selected = item === period;
                     return (
-                      <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => setPeriod(item)} className={`h-14 w-16 items-center justify-center rounded-2xl border ${selected ? "border-magenta bg-[#FFF0F7]" : "border-[#EBDCE5] bg-white"}`}>
-                        <Text className={`font-semibold ${selected ? "text-magenta" : "text-ink"}`}>{item}</Text>
+                      <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => setPeriod(item)} className={`h-14 w-16 items-center justify-center rounded-2xl border ${selected ? "border-accent bg-accent-soft" : "border-line-strong bg-surface"}`}>
+                        <Text className={`font-semibold ${selected ? "text-accent" : "text-ink"}`}>{item}</Text>
                       </Pressable>
                     );
                   })}
                 </View>
-                <TextInput value={location} onChangeText={setLocation} maxLength={200} placeholder="Place" placeholderTextColor="#806D78" accessibilityLabel="Place" className={`h-14 ${inputClass}`} />
+                <TextInput value={location} onChangeText={setLocation} maxLength={200} placeholder="Place" placeholderTextColor={theme.muted} accessibilityLabel="Place" className={`h-14 ${inputClass}`} />
                 {date ? <Text className="text-sm font-semibold text-muted">{formatEvent({ event_date: date, event_time: parseClock(clock, period), location: location.trim() })}</Text> : null}
               </View>
             ) : null}
 
             <View className="mt-3 min-h-11 flex-row items-center justify-between">
               <Text className="text-base font-semibold text-ink">Pin to the top</Text>
-              <Switch value={pinned} onValueChange={setPinned} accessibilityLabel="Pin to the top" trackColor={{ true: "#701A50", false: "#E5D3DE" }} thumbColor="#FFFFFF" />
+              <Switch value={pinned} onValueChange={setPinned} accessibilityLabel="Pin to the top" trackColor={{ true: theme.primary, false: theme.track }} thumbColor="#FFFFFF" />
             </View>
 
             {announcement && !confirmDelete ? (
               <Pressable disabled={busy} accessibilityRole="button" onPress={() => setConfirmDelete(true)} className="mt-3 h-11 justify-center self-start">
-                <Text className="text-sm font-semibold text-red-700">Delete message</Text>
+                <Text className="text-sm font-semibold text-danger">Delete message</Text>
               </Pressable>
             ) : null}
             {announcement && confirmDelete ? (
-              <View className="mt-4 rounded-2xl border border-[#EBDCE5] bg-[#FFF7FA] p-4">
+              <View className="mt-4 rounded-2xl border border-line-strong bg-panel p-4">
                 <Text className="text-sm font-semibold leading-5 text-ink">Delete this message for everyone? This can’t be undone.</Text>
                 <View className="mt-3 flex-row gap-2">
-                  <Pressable disabled={busy} accessibilityRole="button" onPress={() => setConfirmDelete(false)} className="h-11 flex-1 items-center justify-center rounded-full border border-[#EBDCE5] bg-white">
+                  <Pressable disabled={busy} accessibilityRole="button" onPress={() => setConfirmDelete(false)} className="h-11 flex-1 items-center justify-center rounded-full border border-line-strong bg-surface">
                     <Text className="text-sm font-semibold text-ink">Keep it</Text>
                   </Pressable>
-                  <Pressable disabled={busy} accessibilityRole="button" onPress={() => void run(() => onDelete(announcement.id), "The message wasn’t deleted. Try again.")} className="h-11 flex-1 items-center justify-center rounded-full bg-red-700">
+                  <Pressable disabled={busy} accessibilityRole="button" onPress={() => void run(() => onDelete(announcement.id), "The message wasn’t deleted. Try again.")} className="h-11 flex-1 items-center justify-center rounded-full bg-danger-fill">
                     <Text className="text-sm font-semibold text-white">Delete</Text>
                   </Pressable>
                 </View>
@@ -175,13 +177,13 @@ export function ComposeModal({ visible, announcement, athleteCount, reachableCou
             ) : null}
           </ScrollView>
 
-          <View className="border-t border-[#F0E2EA] px-6 pb-8 pt-4 md:px-8">
-            {error ? <Text accessibilityRole="alert" className="mb-3 text-sm text-red-700">{error}</Text> : null}
+          <View className="border-t border-line px-6 pb-8 pt-4 md:px-8">
+            {error ? <Text accessibilityRole="alert" className="mb-3 text-sm text-danger">{error}</Text> : null}
             <View className="flex-row gap-3">
-              <Pressable disabled={busy} accessibilityRole="button" onPress={onClose} className="h-12 flex-1 items-center justify-center rounded-full border border-[#EBDCE5]">
+              <Pressable disabled={busy} accessibilityRole="button" onPress={onClose} className="h-12 flex-1 items-center justify-center rounded-full border border-line-strong">
                 <Text className="font-semibold text-ink">Cancel</Text>
               </Pressable>
-              <Pressable disabled={busy || confirmDelete} accessibilityRole="button" onPress={save} className={`h-12 flex-1 items-center justify-center rounded-full ${busy || confirmDelete ? "bg-[#D6C8D1]" : "bg-magenta"}`}>
+              <Pressable disabled={busy || confirmDelete} accessibilityRole="button" onPress={save} className={`h-12 flex-1 items-center justify-center rounded-full ${busy || confirmDelete ? "bg-disabled" : "bg-primary"}`}>
                 <Text className="font-semibold text-white">{busy ? "Saving…" : announcement ? "Save changes" : "Send to team"}</Text>
               </Pressable>
             </View>

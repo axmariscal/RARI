@@ -13,7 +13,7 @@ export function PrimaryButton({ label, disabled = false, onPress }: Props) {
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       onPress={onPress}
-      className={`h-14 items-center justify-center rounded-full bg-magenta px-6 active:opacity-80 ${disabled ? "opacity-60" : ""}`}
+      className={`h-14 items-center justify-center rounded-full bg-primary px-6 active:opacity-80 ${disabled ? "opacity-60" : ""}`}
     >
       <Text className="text-base font-semibold text-white">{label}</Text>
     </Pressable>

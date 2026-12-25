@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { AccessibilityInfo, Platform, View, type StyleProp, type ViewStyle } from "react-native";
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
 
 interface Props {
@@ -39,13 +39,5 @@ export function GlassSurface({ style, children }: Props) {
   if (supportsGlass && !reduceTransparency) {
     return <GlassView glassEffectStyle="regular" colorScheme="dark" isInteractive style={style}>{children}</GlassView>;
   }
-  return <View style={[styles.solid, style]}>{children}</View>;
+  return <View className="border border-header-line bg-header-control" style={style}>{children}</View>;
 }
-
-const styles = StyleSheet.create({
-  solid: {
-    backgroundColor: "#873F6C",
-    borderColor: "#A3678C",
-    borderWidth: 1
-  }
-});

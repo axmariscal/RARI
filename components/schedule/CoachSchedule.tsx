@@ -55,13 +55,13 @@ export function CoachSchedule({ athlete, onBack }: Props) {
       >
         <ErrorNotice message={error} />
         {!demoMode && session && !athlete.auth_user_id ? (
-          <View className="mb-3 flex-row items-center gap-4 rounded-2xl border border-[#F0E2EA] bg-white p-4">
+          <View className="mb-3 flex-row items-center gap-4 rounded-2xl border border-line bg-surface p-4">
             <View className="min-w-0 flex-1">
               <Text className="font-bold text-ink">{firstName} isn’t connected yet</Text>
               <Text className="mt-0.5 text-sm leading-5 text-muted">Invite them to see this plan and log their runs.</Text>
             </View>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Invite ${athlete.name}`} onPress={() => setInviting(true)} className="h-11 justify-center rounded-full bg-[#F4E8EF] px-5 active:opacity-80">
-              <Text className="text-sm font-semibold text-magenta">Invite</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Invite ${athlete.name}`} onPress={() => setInviting(true)} className="h-11 justify-center rounded-full bg-control px-5 active:opacity-80">
+              <Text className="text-sm font-semibold text-accent">Invite</Text>
             </Pressable>
           </View>
         ) : null}
@@ -69,7 +69,7 @@ export function CoachSchedule({ athlete, onBack }: Props) {
         {view === "day" ? (
           <>
             {workout?.completed_at ? (
-              <View className="mb-3 flex-row items-center justify-between rounded-3xl border border-[#F0E2EA] bg-white p-5">
+              <View className="mb-3 flex-row items-center justify-between rounded-3xl border border-line bg-surface p-5">
                 <Text className="text-base font-bold text-ink">✓ Run complete</Text>
                 <Text className={workout.actual_miles !== null ? "text-xl font-bold text-ink" : "text-sm text-muted"}>
                   {workout.actual_miles !== null ? `${formatMiles(workout.actual_miles)} mi` : "Distance not logged"}

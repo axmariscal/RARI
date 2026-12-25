@@ -15,11 +15,11 @@ interface Props {
 export function WorkoutSummary({ workout, emptyMessage, action }: Props) {
   const status = workout?.completed_at ? "Completed" : workout?.activity_type === "run" ? "Planned" : null;
   return (
-    <View className="rounded-3xl border border-[#F0E2EA] bg-white p-5">
+    <View className="rounded-3xl border border-line bg-surface p-5">
       <Text accessibilityRole="header" className="text-2xl font-bold tracking-tight text-ink">{workout ? getWorkoutTitle(workout) : "Nothing planned"}</Text>
       {workout && (workout.planned_miles !== null || status) ? (
         <View className="mt-1 flex-row items-baseline gap-3">
-          {workout.planned_miles !== null ? <Text className="text-xl font-bold text-magenta">{formatMiles(workout.planned_miles)} mi</Text> : null}
+          {workout.planned_miles !== null ? <Text className="text-xl font-bold text-accent">{formatMiles(workout.planned_miles)} mi</Text> : null}
           {status ? <Text className="text-sm font-semibold text-muted">{status}</Text> : null}
         </View>
       ) : null}

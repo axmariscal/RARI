@@ -13,9 +13,9 @@ interface Props {
 export function AnnouncementCard({ announcement, highlighted = false, children }: Props) {
   const event = formatEvent(announcement);
   return (
-    <View className={`rounded-3xl border bg-white p-5 ${highlighted ? "border-magenta" : "border-[#F0E2EA]"}`}>
+    <View className={`rounded-3xl border bg-surface p-5 ${highlighted ? "border-accent" : "border-line"}`}>
       <View className="flex-row items-center justify-between gap-3">
-        <Text className="text-sm font-semibold text-magenta">{getCategoryLabel(announcement.category)}{announcement.pinned ? " · Pinned" : ""}</Text>
+        <Text className="text-sm font-semibold text-accent">{getCategoryLabel(announcement.category)}{announcement.pinned ? " · Pinned" : ""}</Text>
         <Text className="text-xs text-muted">{formatPosted(announcement)}</Text>
       </View>
       <Text accessibilityRole="header" className="mt-1 text-lg font-bold leading-6 text-ink">{announcement.title}</Text>

@@ -32,7 +32,7 @@ export function AthleteAnnouncement({ announcement, confirmed, needsConfirmation
 
   return (
     <AnnouncementCard announcement={announcement} highlighted={needsConfirmation}>
-      {error ? <Text accessibilityRole="alert" className="mt-3 text-sm text-red-700">{error}</Text> : null}
+      {error ? <Text accessibilityRole="alert" className="mt-3 text-sm text-danger">{error}</Text> : null}
       {needsConfirmation ? (
         <View className="mt-4"><PrimaryButton disabled={saving} label={saving ? "Saving…" : "Got it"} onPress={() => void confirm()} /></View>
       ) : confirmed ? <Text className="mt-3 text-sm font-semibold text-muted">✓ You confirmed this</Text> : null}
