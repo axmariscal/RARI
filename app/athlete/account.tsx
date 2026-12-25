@@ -3,6 +3,7 @@ import * as ImagePicker from "expo-image-picker";
 import { AccountScreen } from "@/components/account/AccountScreen";
 import { AthleteAvatar } from "@/components/roster/AthleteAvatar";
 import { useAppData } from "@/lib/AppContext";
+import { getErrorMessage } from "@/lib/errors";
 
 export default function AthleteAccount() {
   const { athleteProfile, session, updateAvatar } = useAppData();
@@ -26,7 +27,7 @@ export default function AthleteAccount() {
       if (!asset) throw new Error("No photo was selected.");
       await updateAvatar(athleteProfile.id, asset.uri, asset.width, asset.height);
     } catch (caught) {
-      setPhotoError(caught instanceof Error ? caught.message : "Unable to update your photo.");
+      setPhotoError(getErrorMessage(caught, "Unable to update your photo."));
     } finally {
       setUploading(false);
     }

@@ -7,6 +7,7 @@ import { generateRestDayWorkouts, generateWeeklyTemplate, getWeeklyMileageTiers,
 import { formatMiles, fromISODate } from "@/lib/mileage";
 import { getActivityLabel } from "@/lib/workout";
 import type { Workout } from "@/types";
+import { getErrorMessage } from "@/lib/errors";
 
 interface Props {
   visible: boolean;
@@ -70,7 +71,7 @@ export function WeeklyTemplateModal({ visible, athleteId, weekStart, onClose, on
     } catch (caught) {
       return {
         workouts: [],
-        error: caught instanceof Error ? caught.message : "Unable to generate this weekly template."
+        error: getErrorMessage(caught, "Unable to generate this weekly template.")
       };
     }
   }, [
@@ -116,7 +117,7 @@ export function WeeklyTemplateModal({ visible, athleteId, weekStart, onClose, on
       await onApply(template);
       onClose();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to apply this weekly template.");
+      setError(getErrorMessage(caught, "Unable to apply this weekly template."));
     } finally {
       setSaving(false);
     }
