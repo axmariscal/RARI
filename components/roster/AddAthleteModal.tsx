@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, Text, TextInput, View } from "react-native";
+import { BottomSheet } from "@/components/ui/BottomSheet";
 import { getErrorMessage } from "@/lib/errors";
 import { useTheme } from "@/theme";
 
@@ -40,10 +41,8 @@ export function AddAthleteModal({ visible, onClose, onSave }: Props) {
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1 justify-end bg-black/40 md:justify-center md:px-6">
-        <Pressable className="absolute inset-0" onPress={close} accessibilityLabel="Close dialog" />
-        <View className="rounded-t-[32px] bg-surface px-6 pb-10 pt-5 md:mx-auto md:w-full md:max-w-lg md:rounded-[32px] md:p-8">
+    <BottomSheet visible={visible} onClose={close} closeLabel="Close dialog">
+        <View className="px-6 pb-10 pt-5 md:p-8">
           <View className="mb-6 h-1 w-10 self-center rounded-full bg-track md:hidden" />
           <Text className="text-2xl font-bold text-ink">Add an athlete</Text>
           <Text className="mt-2 text-sm leading-5 text-muted">Start building your roster. You can plan their training as soon as they're added.</Text>
@@ -68,7 +67,6 @@ export function AddAthleteModal({ visible, onClose, onSave }: Props) {
             </Pressable>
           </View>
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    </BottomSheet>
   );
 }

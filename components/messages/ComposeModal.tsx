@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { BottomSheet } from "@/components/ui/BottomSheet";
 import { DateGrid } from "@/components/messages/DateGrid";
 import { announcementCategories, formatEvent, parseClock } from "@/lib/announcements";
 import { useTheme } from "@/theme";
@@ -97,11 +98,8 @@ export function ComposeModal({ visible, announcement, athleteCount, reachableCou
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1 justify-end bg-black/40 md:justify-center md:px-6">
-        <Pressable className="absolute inset-0" onPress={onClose} accessibilityLabel="Close message" />
-        <View className="max-h-[92%] rounded-t-[32px] bg-surface md:mx-auto md:w-full md:max-w-xl md:rounded-[32px]">
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="px-6 pb-4 pt-6 md:px-8">
+    <BottomSheet visible={visible} onClose={onClose} closeLabel="Close message">
+          <ScrollView keyboardShouldPersistTaps="handled" className="grow-0 rounded-t-[32px]" contentContainerClassName="px-6 pb-4 pt-6 md:px-8">
             <Text accessibilityRole="header" className="text-2xl font-bold text-ink">{announcement ? "Edit message" : "Message your team"}</Text>
             <Text className="mt-1 text-sm leading-5 text-muted">
               {announcement ? "If you change the details, everyone is asked to confirm again." : describeReach(reachableCount, athleteCount)}
@@ -188,8 +186,6 @@ export function ComposeModal({ visible, announcement, athleteCount, reachableCou
               </Pressable>
             </View>
           </View>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    </BottomSheet>
   );
 }

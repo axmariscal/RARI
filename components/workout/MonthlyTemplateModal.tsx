@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { BottomSheet } from "@/components/ui/BottomSheet";
 import { GeneratorStepHeader, type GeneratorStep } from "@/components/workout/GeneratorStepHeader";
 import { RestDayPicker } from "@/components/workout/RestDayPicker";
 import { WorkoutDayPicker, type DoubleThresholdMode } from "@/components/workout/WorkoutDayPicker";
@@ -179,11 +180,8 @@ export function MonthlyTemplateModal({ visible, athleteId, selectedDate, onClose
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View className="flex-1 justify-end bg-black/40 md:justify-center md:px-6">
-        <Pressable className="absolute inset-0" onPress={onClose} accessibilityLabel="Close monthly template" />
-        <View className="max-h-[92%] w-full flex-1 rounded-t-[32px] bg-surface md:mx-auto md:w-full md:max-w-xl md:rounded-[32px]">
-        <ScrollView className="flex-1" contentContainerClassName="px-6 pb-6 pt-5 md:p-8">
+    <BottomSheet visible={visible} onClose={onClose} closeLabel="Close monthly template" fill>
+        <ScrollView keyboardShouldPersistTaps="handled" className="flex-1 rounded-t-[32px]" contentContainerClassName="px-6 pb-6 pt-5 md:p-8">
           <View className="mb-6 h-1 w-10 self-center rounded-full bg-track md:hidden" />
           <Text className="text-2xl font-bold text-ink">Build a month</Text>
           <Text className="mt-1 text-sm leading-5 text-muted">Create a month-long starting plan, then edit any day on the calendar.</Text>
@@ -490,7 +488,7 @@ export function MonthlyTemplateModal({ visible, athleteId, selectedDate, onClose
           ) : null}
 
         </ScrollView>
-        <View className="border-t border-line bg-surface px-6 pb-6 pt-4 md:px-8">
+        <View className="border-t border-line px-6 pb-6 pt-4 md:px-8">
           {error || (step === 1 ? mileagePlan.error : step === 2 ? plan.error : null) ? (
             <Text accessibilityRole="alert" className="mb-3 text-sm text-danger">{error ?? (step === 1 ? mileagePlan.error : plan.error)}</Text>
           ) : null}
@@ -525,8 +523,6 @@ export function MonthlyTemplateModal({ visible, athleteId, selectedDate, onClose
             )}
           </View>
         </View>
-        </View>
-      </View>
-    </Modal>
+    </BottomSheet>
   );
 }

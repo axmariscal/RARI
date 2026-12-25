@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, Text, TextInput, View } from "react-native";
+import { BottomSheet } from "@/components/ui/BottomSheet";
 import type { Workout } from "@/types";
 import { formatMiles } from "@/lib/mileage";
 import { getErrorMessage } from "@/lib/errors";
@@ -56,10 +57,8 @@ export function LogRunModal({ visible, workout, onClose, onSave }: Props) {
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1 justify-end bg-black/40 md:justify-center md:px-6">
-        <Pressable className="absolute inset-0" onPress={onClose} accessibilityLabel="Close run log" />
-        <View className="rounded-t-[32px] bg-surface px-6 pb-10 pt-6 md:mx-auto md:w-full md:max-w-xl md:rounded-[32px] md:p-8">
+    <BottomSheet visible={visible} onClose={onClose} closeLabel="Close run log">
+        <View className="px-6 pb-10 pt-6 md:p-8">
           <Text className="text-2xl font-bold text-ink">{workout.completed_at ? "Update run log" : "Log completed run"}</Text>
           <Text className="mt-1 text-sm text-muted">
             {workout.planned_miles !== null ? `${formatMiles(workout.planned_miles)} mi planned · ` : ""}
@@ -93,7 +92,6 @@ export function LogRunModal({ visible, workout, onClose, onSave }: Props) {
             </Pressable>
           ) : null}
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    </BottomSheet>
   );
 }

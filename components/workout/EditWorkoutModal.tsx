@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { BottomSheet } from "@/components/ui/BottomSheet";
 import type { Workout, WorkoutActivityType } from "@/types";
 import { getErrorMessage } from "@/lib/errors";
 import { useTheme } from "@/theme";
@@ -86,12 +87,10 @@ export function EditWorkoutModal({ visible, dateLabel, workout, onClose, onSave,
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1 justify-end bg-black/40 md:justify-center md:px-6">
-        <Pressable className="absolute inset-0" onPress={onClose} accessibilityLabel="Close workout editor" />
+    <BottomSheet visible={visible} onClose={onClose} closeLabel="Close workout editor">
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          className="max-h-[92%] rounded-t-[32px] bg-surface md:mx-auto md:w-full md:max-w-xl md:rounded-[32px]"
+          className="grow-0 rounded-t-[32px] md:rounded-[32px]"
           contentContainerClassName="px-6 pb-10 pt-5 md:p-8"
         >
           <View className="mb-6 h-1 w-10 self-center rounded-full bg-track md:hidden" />
@@ -195,7 +194,6 @@ export function EditWorkoutModal({ visible, dateLabel, workout, onClose, onSave,
             </Pressable>
           ) : null}
         </ScrollView>
-      </KeyboardAvoidingView>
-    </Modal>
+    </BottomSheet>
   );
 }

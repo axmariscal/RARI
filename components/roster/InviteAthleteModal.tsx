@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Modal, Platform, Pressable, Text, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
+import { BottomSheet } from "@/components/ui/BottomSheet";
 import { getErrorMessage } from "@/lib/errors";
 
 interface Props {
@@ -34,10 +35,8 @@ export function InviteAthleteModal({ visible, athleteName, onClose, onCreate }: 
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View className="flex-1 justify-end bg-black/40 md:justify-center md:px-6">
-        <Pressable className="absolute inset-0" onPress={onClose} accessibilityLabel="Close invite dialog" />
-        <View className="rounded-t-[32px] bg-surface px-6 pb-10 pt-5 md:mx-auto md:w-full md:max-w-lg md:rounded-[32px] md:p-8">
+    <BottomSheet visible={visible} onClose={onClose} closeLabel="Close invite dialog">
+        <View className="px-6 pb-10 pt-5 md:p-8">
           <View className="mb-6 h-1 w-10 self-center rounded-full bg-track md:hidden" />
           <Text className="text-2xl font-bold text-ink">Invite {athleteName}</Text>
           <Text className="mt-2 text-sm leading-5 text-muted">
@@ -61,7 +60,6 @@ export function InviteAthleteModal({ visible, athleteName, onClose, onCreate }: 
           </View>
           {code ? <Text className="mt-3 text-center text-xs text-muted">Creating a new code invalidates the previous one.</Text> : null}
         </View>
-      </View>
-    </Modal>
+    </BottomSheet>
   );
 }

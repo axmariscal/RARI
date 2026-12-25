@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useFonts } from "expo-font";
 import { Redirect } from "expo-router";
@@ -37,6 +37,7 @@ function AccessScreen({ fontLoaded }: { fontLoaded: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
 
   const submit = async () => {
     if (!email.trim() || !password) {
@@ -75,7 +76,7 @@ function AccessScreen({ fontLoaded }: { fontLoaded: boolean }) {
 
   return (
     <SafeAreaView className="bg-canvas" style={{ flex: 1, overflow: Platform.OS === "web" ? "scroll" : "visible" }}>
-      <ScrollView style={{ flex: 1 }} contentContainerClassName="flex-grow justify-center px-6 py-10">
+      <ScrollView style={{ flex: 1 }} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerClassName="flex-grow justify-center px-6 py-10">
         <View className="mx-auto w-full max-w-md">
           <View className="mb-8 h-14 w-14 items-center justify-center rounded-2xl bg-primary">
             <RariMark size={56} fontLoaded={fontLoaded} />
@@ -109,9 +110,9 @@ function AccessScreen({ fontLoaded }: { fontLoaded: boolean }) {
             </>
           ) : null}
           <Text className="mb-2 mt-8 text-sm font-semibold text-ink">Email</Text>
-          <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" className="h-14 rounded-2xl border border-line-strong bg-surface px-4 text-ink" />
+          <TextInput value={email} onChangeText={setEmail} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => passwordInput.current?.focus()} autoCapitalize="none" keyboardType="email-address" className="h-14 rounded-2xl border border-line-strong bg-surface px-4 text-ink" />
           <Text className="mb-2 mt-5 text-sm font-semibold text-ink">Password</Text>
-          <TextInput value={password} onChangeText={setPassword} secureTextEntry className="h-14 rounded-2xl border border-line-strong bg-surface px-4 text-ink" />
+          <TextInput ref={passwordInput} value={password} onChangeText={setPassword} returnKeyType="go" onSubmitEditing={() => { if (!busy) void submit(); }} secureTextEntry className="h-14 rounded-2xl border border-line-strong bg-surface px-4 text-ink" />
           {error || appError ? <Text accessibilityRole="alert" className="mt-3 text-sm text-danger">{error ?? appError}</Text> : null}
           {notice ? <Text accessibilityRole="alert" className="mt-3 text-sm text-accent">{notice}</Text> : null}
           <Pressable disabled={busy} onPress={() => void submit()} className="mt-6 h-14 items-center justify-center rounded-full bg-primary">
@@ -157,7 +158,8 @@ function AccountSetupScreen({ message }: { message: string }) {
   };
 
   return (
-    <SafeAreaView className="flex-1 justify-center bg-canvas px-6">
+    <SafeAreaView className="flex-1 bg-canvas">
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerClassName="flex-grow justify-center px-6 py-10">
       <View className="mx-auto w-full max-w-md">
         <Text className="text-2xl font-bold text-ink">Finish athlete setup</Text>
         <Text className="mt-3 text-sm leading-5 text-muted">{message}</Text>
@@ -183,6 +185,7 @@ function AccountSetupScreen({ message }: { message: string }) {
           </Pressable>
         ) : null}
       </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
