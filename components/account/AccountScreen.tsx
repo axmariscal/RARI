@@ -13,9 +13,11 @@ interface Props {
   photo?: { label: string; disabled: boolean; error: string | null; onPress: () => void };
   /** The other workspace this login may also have. */
   otherRole: AccountRole;
+  /** Settings that belong to one workspace. */
+  children?: ReactNode;
 }
 
-export function AccountScreen({ name, detail, avatar, photo, otherRole }: Props) {
+export function AccountScreen({ name, detail, avatar, photo, otherRole, children }: Props) {
   const { accountRoles, session, setActiveRole, signOut } = useAppData();
   const [error, setError] = useState<string | null>(null);
 
@@ -43,6 +45,7 @@ export function AccountScreen({ name, detail, avatar, photo, otherRole }: Props)
           ) : null}
         </View>
       </View>
+      {children}
       {session ? (
         <View className="mt-4 gap-2">
           {accountRoles.includes(otherRole) ? (

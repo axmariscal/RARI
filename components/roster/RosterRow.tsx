@@ -1,20 +1,16 @@
 import { Pressable, Text, View } from "react-native";
 import { AthleteAvatar } from "@/components/roster/AthleteAvatar";
+import type { RosterEntry } from "@/components/roster/useRoster";
 import { formatMiles } from "@/lib/mileage";
-import type { RosterStatus } from "@/lib/roster";
-import type { Athlete } from "@/types";
 
 interface Props {
-  athlete: Athlete;
-  status: RosterStatus;
-  plannedMiles: number;
-  completedMiles: number;
-  connected: boolean;
+  entry: RosterEntry;
   onPress: () => void;
 }
 
-export function RosterRow({ athlete, status, plannedMiles, completedMiles, connected, onPress }: Props) {
-  const miles = connected && plannedMiles > 0 ? `${formatMiles(completedMiles)} of ${formatMiles(plannedMiles)} mi` : `${formatMiles(plannedMiles)} mi`;
+export function RosterRow({ entry: { athlete, status, plannedMiles, completedMiles, connected }, onPress }: Props) {
+  const showProgress = connected && plannedMiles > 0;
+  const miles = showProgress ? `${formatMiles(completedMiles)} of ${formatMiles(plannedMiles)} mi` : `${formatMiles(plannedMiles)} mi`;
   return (
     <Pressable
       accessibilityRole="button"
@@ -28,8 +24,12 @@ export function RosterRow({ athlete, status, plannedMiles, completedMiles, conne
         <Text numberOfLines={1} className={`mt-0.5 text-sm ${status.needsAttention ? "font-semibold text-accent" : "text-muted"}`}>{status.label}</Text>
       </View>
       <View className="items-end">
-        <Text className="font-bold text-ink">{miles}</Text>
-        <Text className="mt-0.5 text-xs text-muted">this week</Text>
+        <Text className="text-sm font-bold text-ink">{miles}</Text>
+        {showProgress ? (
+          <View className="mt-2 h-1.5 w-20 overflow-hidden rounded-full bg-track">
+            <View className="h-1.5 rounded-full bg-accent" style={{ width: `${Math.min(100, (completedMiles / plannedMiles) * 100)}%` }} />
+          </View>
+        ) : <Text className="mt-0.5 text-xs text-muted">this week</Text>}
       </View>
     </Pressable>
   );

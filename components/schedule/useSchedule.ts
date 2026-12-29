@@ -1,15 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { addDays, formatMiles, fromISODate, getWeekDates, sumMileage, toISODate } from "@/lib/mileage";
 import { getCompletedMiles } from "@/lib/workout";
-import type { ScheduleView, Workout } from "@/types";
+import type { LockedWorkout, Workout } from "@/types";
 
-function summarize(workouts: Workout[]) {
-  return {
-    planned: sumMileage(workouts),
-    completed: workouts.reduce((total, workout) => total + getCompletedMiles(workout), 0),
-    runs: workouts.filter((workout) => workout.activity_type === "run" && workout.planned_miles !== null).length
-  };
-}
+const NO_LOCKED: LockedWorkout[] = [];
 
 function shortDate(date: string): string {
   return fromISODate(date).toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -28,45 +22,43 @@ function getWeekTitle(weekDates: string[], today: string): string {
   return formatWeekRange(weekDates);
 }
 
-/** Date, view and totals shared by the athlete and coach schedules. */
-export function useSchedule(workouts: Workout[], initialView: ScheduleView) {
+interface Options {
+  initialDate?: string;
+  /** Workouts the athlete can't see yet. A week containing one has no known total. */
+  locked?: LockedWorkout[];
+}
+
+/** The selected day and its week, shared by the athlete and coach screens. */
+export function useSchedule(workouts: Workout[], { initialDate, locked = NO_LOCKED }: Options = {}) {
   const today = toISODate(new Date());
-  const [view, setView] = useState<ScheduleView>(initialView);
-  const [selectedDate, setSelectedDate] = useState(today);
+  const [selectedDate, setSelectedDate] = useState(initialDate ?? today);
 
-  const workoutByDate = new Map(workouts.map((workout) => [workout.date, workout]));
-  const workout = workoutByDate.get(selectedDate);
+  const workoutByDate = useMemo(() => new Map(workouts.map((workout) => [workout.date, workout])), [workouts]);
   const weekDates = getWeekDates(selectedDate);
-  const week = summarize(workouts.filter((item) => item.date >= weekDates[0] && item.date <= weekDates[6]));
-  const month = summarize(workouts.filter((item) => item.date.slice(0, 7) === selectedDate.slice(0, 7)));
+  const weekWorkouts = weekDates.flatMap((date) => workoutByDate.get(date) ?? []);
+  const planned = sumMileage(weekWorkouts);
+  const completed = weekWorkouts.reduce((total, workout) => total + getCompletedMiles(workout), 0);
+  const hasHidden = locked.some((item) => weekDates.includes(item.date));
+  const progress = hasHidden
+    ? `${formatMiles(completed)} mi so far`
+    : planned > 0
+      ? `${formatMiles(completed)} of ${formatMiles(planned)} mi`
+      : completed > 0 ? `${formatMiles(completed)} mi` : "Nothing planned";
 
-  const openDay = (date: string) => {
-    setSelectedDate(date);
-    setView("day");
+  return {
+    today,
+    selectedDate,
+    setSelectedDate,
+    workoutByDate,
+    workout: workoutByDate.get(selectedDate),
+    lockedDay: locked.find((item) => item.date === selectedDate),
+    weekDates,
+    weekTitle: getWeekTitle(weekDates, today),
+    /** Miles for the week, such as "11 of 31 mi". */
+    progress,
+    completed,
+    longDate: fromISODate(selectedDate).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })
   };
-  const navigate = (direction: number) => {
-    if (view === "month") {
-      const date = fromISODate(selectedDate);
-      date.setDate(1);
-      date.setMonth(date.getMonth() + direction);
-      setSelectedDate(toISODate(date));
-      return;
-    }
-    setSelectedDate(addDays(selectedDate, direction * (view === "week" ? 7 : 1)));
-  };
-
-  const longDate = fromISODate(selectedDate).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
-  const range = view === "month" ? month : week;
-  const progress = range.planned > 0
-    ? `${formatMiles(range.completed)} of ${formatMiles(range.planned)} mi`
-    : range.completed > 0 ? `${formatMiles(range.completed)} mi run` : "nothing planned";
-  const summary = view === "month"
-    ? `${fromISODate(selectedDate).toLocaleDateString(undefined, { month: "long", year: "numeric" })} · ${progress}`
-    : view === "week"
-      ? `${getWeekTitle(weekDates, today)} · ${progress}`
-      : `${selectedDate === today ? "Today, " : ""}${longDate}`;
-
-  return { today, view, setView, selectedDate, setSelectedDate, openDay, navigate, workoutByDate, workout, weekDates, week, longDate, summary };
 }
 
 export type Schedule = ReturnType<typeof useSchedule>;

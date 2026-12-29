@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { BottomSheet } from "@/components/ui/BottomSheet";
-import type { Workout, WorkoutActivityType } from "@/types";
+import { ChoiceChips } from "@/components/ui/ChoiceChips";
+import { TimePicker } from "@/components/ui/TimePicker";
+import type { WorkoutOptions } from "@/lib/AppContext";
+import { describeSettings } from "@/lib/release";
+import { getRunType, getRunTypeFromNotes } from "@/lib/workout";
+import type { CoachSettings, RunType, Workout, WorkoutActivityType, WorkoutReleaseMode } from "@/types";
 import { getErrorMessage } from "@/lib/errors";
 import { useTheme } from "@/theme";
 
@@ -9,8 +14,9 @@ interface Props {
   visible: boolean;
   dateLabel: string;
   workout?: Workout;
+  settings: CoachSettings;
   onClose: () => void;
-  onSave: (activityType: WorkoutActivityType, miles: number | null, notes: string) => Promise<void>;
+  onSave: (activityType: WorkoutActivityType, miles: number | null, notes: string, options: WorkoutOptions) => Promise<void>;
   onRemove: () => Promise<void>;
 }
 
@@ -20,11 +26,28 @@ const activityTypes: { value: WorkoutActivityType; label: string }[] = [
   { value: "cross_training", label: "Cross-training" }
 ];
 
-export function EditWorkoutModal({ visible, dateLabel, workout, onClose, onSave, onRemove }: Props) {
+const runTypes: { value: RunType; label: string }[] = [
+  { value: "easy", label: "Easy" },
+  { value: "workout", label: "Workout" },
+  { value: "long", label: "Long run" }
+];
+
+const releaseModes: { value: WorkoutReleaseMode | "default"; label: string }[] = [
+  { value: "default", label: "Usual" },
+  { value: "immediate", label: "Right away" },
+  { value: "night_before", label: "Night before" },
+  { value: "day_of", label: "On the day" },
+  { value: "manual", label: "When I release it" }
+];
+
+export function EditWorkoutModal({ visible, dateLabel, workout, settings, onClose, onSave, onRemove }: Props) {
   const theme = useTheme();
   const [activityType, setActivityType] = useState<WorkoutActivityType>("run");
   const [miles, setMiles] = useState("");
   const [notes, setNotes] = useState("");
+  const [runType, setRunType] = useState<RunType>("easy");
+  const [releaseMode, setReleaseMode] = useState<WorkoutReleaseMode | null>(null);
+  const [releaseTime, setReleaseTime] = useState("");
   const [saving, setSaving] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,6 +57,9 @@ export function EditWorkoutModal({ visible, dateLabel, workout, onClose, onSave,
       setActivityType(workout?.activity_type ?? "run");
       setMiles(workout?.planned_miles == null ? "" : String(workout.planned_miles));
       setNotes(workout?.notes ?? "");
+      setRunType(workout ? getRunType(workout) : "easy");
+      setReleaseMode(workout?.release_mode ?? null);
+      setReleaseTime(workout?.release_time ?? settings.release_time);
       setConfirmRemove(false);
       setError(null);
     }
@@ -45,6 +71,8 @@ export function EditWorkoutModal({ visible, dateLabel, workout, onClose, onSave,
     workout.activity_type !== "run" || workout.planned_miles !== null
   );
   const isCompletedRun = workout?.activity_type === "run" && workout.completed_at !== null;
+
+  const timedRelease = releaseMode === "night_before" || releaseMode === "day_of";
 
   const save = async () => {
     let plannedMiles: number | null = null;
@@ -64,7 +92,11 @@ export function EditWorkoutModal({ visible, dateLabel, workout, onClose, onSave,
     setSaving(true);
     setError(null);
     try {
-      await onSave(activityType, plannedMiles, notes.trim());
+      await onSave(activityType, plannedMiles, notes.trim(), {
+        release_mode: releaseMode,
+        release_time: timedRelease ? releaseTime : null,
+        run_type: activityType === "run" && runType !== getRunTypeFromNotes(notes.trim()) ? runType : null
+      });
       onClose();
     } catch (caught) {
       setError(getErrorMessage(caught, "Unable to save this workout."));
@@ -123,7 +155,9 @@ export function EditWorkoutModal({ visible, dateLabel, workout, onClose, onSave,
 
           {activityType === "run" ? (
             <>
-              <Text className="mb-2 mt-6 text-sm font-semibold text-ink">Planned miles</Text>
+              <Text className="mb-2 mt-5 text-sm font-semibold text-ink">Type of run</Text>
+              <ChoiceChips options={runTypes} value={runType} disabled={saving} onChange={setRunType} />
+              <Text className="mb-2 mt-5 text-sm font-semibold text-ink">Planned miles</Text>
               <View className="flex-row items-center rounded-2xl border border-line-strong bg-panel px-4">
                 <TextInput
                   value={miles}
@@ -162,6 +196,15 @@ export function EditWorkoutModal({ visible, dateLabel, workout, onClose, onSave,
             className="min-h-[130px] rounded-2xl border border-line-strong bg-panel p-4 text-base leading-6 text-ink"
             accessibilityLabel={activityType === "run" ? "Workout notes" : "Session details"}
           />
+
+          {activityType !== "rest" && !isCompletedRun ? (
+            <>
+              <Text className="mb-2 mt-5 text-sm font-semibold text-ink">When the athlete sees it</Text>
+              <ChoiceChips options={releaseModes} value={releaseMode ?? "default"} disabled={saving} onChange={(value) => setReleaseMode(value === "default" ? null : value)} />
+              {timedRelease ? <View className="mt-3"><TimePicker label="Release at" value={releaseTime} onChange={setReleaseTime} /></View> : null}
+              {releaseMode === null ? <Text className="mt-2 text-xs leading-5 text-muted">Your usual setting: {describeSettings(settings)}.</Text> : null}
+            </>
+          ) : null}
 
           {confirmRemove ? (
             <View className="mt-5 rounded-2xl border border-line-strong bg-panel p-4">

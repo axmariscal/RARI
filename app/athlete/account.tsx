@@ -1,12 +1,15 @@
 import { useState } from "react";
 import * as ImagePicker from "expo-image-picker";
 import { AccountScreen } from "@/components/account/AccountScreen";
+import { GoalRaceCard } from "@/components/account/GoalRaceCard";
 import { AthleteAvatar } from "@/components/roster/AthleteAvatar";
 import { useAppData } from "@/lib/AppContext";
 import { getErrorMessage } from "@/lib/errors";
+import { useTeam } from "@/lib/TeamContext";
 
 export default function AthleteAccount() {
   const { athleteProfile, session, updateAvatar } = useAppData();
+  const { races, saveRace } = useTeam();
   const [uploading, setUploading] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   if (!athleteProfile) return null;
@@ -45,6 +48,8 @@ export default function AthleteAccount() {
         onPress: () => void choosePhoto()
       }}
       otherRole="coach"
-    />
+    >
+      <GoalRaceCard race={races[0]} onSave={saveRace} />
+    </AccountScreen>
   );
 }

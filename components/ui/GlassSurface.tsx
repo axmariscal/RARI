@@ -29,15 +29,15 @@ function useReduceTransparency(): boolean {
 }
 
 /**
- * Liquid Glass on iOS 26+, and a solid lighter plum everywhere else or when
- * Reduce Transparency is on. Made for controls on the plum title bar. Use it for controls, not content. Avoid opacity
- * below 1 on this view or its parents: the glass stops rendering.
+ * Liquid Glass on iOS 26+, and a solid surface everywhere else or when Reduce
+ * Transparency is on. Use it for controls, not content. Avoid opacity below 1 on
+ * this view or its parents: the glass stops rendering.
  */
 export function GlassSurface({ style, children }: Props) {
   const reduceTransparency = useReduceTransparency();
 
   if (supportsGlass && !reduceTransparency) {
-    return <GlassView glassEffectStyle="regular" colorScheme="dark" isInteractive style={style}>{children}</GlassView>;
+    return <GlassView glassEffectStyle="regular" isInteractive style={style}>{children}</GlassView>;
   }
-  return <View className="border border-header-line bg-header-control" style={style}>{children}</View>;
+  return <View className="border border-line bg-surface" style={style}>{children}</View>;
 }

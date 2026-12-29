@@ -35,7 +35,7 @@ export function AthleteSearch() {
       )}
     >
       {matches.length ? (
-        <RosterGroup entries={matches} onSelect={(id) => router.push({ pathname: "/coach/search/athlete/[id]", params: { id } })} />
+        <RosterGroup entries={matches} onSelect={({ athlete: { id } }) => router.push({ pathname: "/coach/search/athlete/[id]", params: { id } })} />
       ) : (
         <Text className="mt-6 text-center text-base text-muted">
           {roster.length ? `No athletes match “${query.trim()}”.` : "Athletes you add will show up here."}

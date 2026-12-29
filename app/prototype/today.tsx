@@ -1,12 +1,14 @@
 // Preview of the real athlete screens with in-memory sample data, so they can be
 // checked without signing in. Nothing is saved. Development builds only.
-// Add ?screen=calendar to see the calendar. The tab bar isn't part of the preview.
+// Add ?screen=calendar to see the calendar, or ?locked=1 to see workouts the coach hasn't shared. The tab bar isn't part of the preview.
 import { useState } from "react";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { AthleteCalendar } from "@/components/athlete/AthleteCalendar";
+import { ReportCard } from "@/components/athlete/ReportCard";
 import { AthleteToday } from "@/components/athlete/AthleteToday";
 import { addDays, toISODate } from "@/lib/mileage";
-import type { Workout, WorkoutActivityType } from "@/types";
+import { NEW_WORKOUT_FIELDS } from "@/lib/workout";
+import type { LockedWorkout, Workout, WorkoutActivityType } from "@/types";
 
 // Indexed by days from today. Index 4 is left open on purpose.
 const samples: ([WorkoutActivityType, number | null, string] | null)[] = [
@@ -30,6 +32,7 @@ function makeWorkouts(): Workout[] {
     const planRemoved = offset === -2;
     const date = addDays(today, offset);
     return [{
+      ...NEW_WORKOUT_FIELDS,
       id: date,
       athlete_id: "preview",
       date,
@@ -37,24 +40,42 @@ function makeWorkouts(): Workout[] {
       planned_miles: planRemoved ? null : miles,
       notes: planRemoved ? "" : notes,
       actual_miles: completed && offset !== -1 ? miles : null,
-      completed_at: completed ? `${date}T15:00:00Z` : null
+      completed_at: completed ? `${date}T15:00:00Z` : null,
+      ...(offset === -1 ? { effort: 2, athlete_note: "Legs felt good.", coach_reply: "Great restraint. Save it for the weekend.", coach_replied_at: new Date().toISOString() } : {})
     }];
   });
 }
 
 export default function AthletePreview() {
   const [workouts, setWorkouts] = useState(makeWorkouts);
-  const { screen } = useLocalSearchParams<{ screen?: string }>();
+  const { screen, locked } = useLocalSearchParams<{ screen?: string; locked?: string }>();
   if (!__DEV__) return <Redirect href="/" />;
 
-  const Preview = screen === "calendar" ? AthleteCalendar : AthleteToday;
+  const today = toISODate(new Date());
+  const isHidden = (workout: Workout) => locked !== undefined && workout.date >= today && workout.activity_type !== "rest" && !workout.completed_at;
+  const hidden: LockedWorkout[] = workouts.filter(isHidden).map((workout) => ({
+    date: workout.date,
+    activity_type: workout.activity_type,
+    releases_at: new Date(`${workout.date}T06:00:00`).toISOString()
+  }));
+  const update = (id: string, change: Partial<Workout>) => setWorkouts((current) => current.map((workout) => workout.id === id ? { ...workout, ...change } : workout));
+  const shared = {
+    workouts: workouts.filter((workout) => !isHidden(workout)),
+    locked: hidden,
+    error: null,
+    onUpdateCompletion: async (id: string, completed: boolean, miles: number | null) => update(id, completed
+      ? { completed_at: new Date().toISOString(), actual_miles: miles }
+      : { completed_at: null, actual_miles: null, effort: null, athlete_note: "" }),
+    onSaveFeedback: async (id: string, effort: number | null, note: string) => update(id, { effort, athlete_note: note })
+  };
+
+  if (screen === "calendar") return <AthleteCalendar {...shared} />;
   return (
-    <Preview
-      workouts={workouts}
-      error={null}
-      onUpdateCompletion={async (id, completed, miles) => setWorkouts((current) => current.map((workout) => workout.id === id
-        ? { ...workout, completed_at: completed ? new Date().toISOString() : null, actual_miles: completed ? miles : null }
-        : workout))}
+    <AthleteToday
+      {...shared}
+      excusedWeeks={[]}
+      race={{ athlete_id: "preview", name: "Boston Marathon", race_date: addDays(today, 42) }}
+      footer={<ReportCard onSend={async () => {}} onResolve={async () => {}} />}
     />
   );
 }

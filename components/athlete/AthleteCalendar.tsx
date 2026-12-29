@@ -1,29 +1,38 @@
 import { AthleteDay, type UpdateCompletion } from "@/components/athlete/AthleteDay";
-import { MonthView } from "@/components/calendar/MonthView";
-import { ScheduleToolbar } from "@/components/schedule/ScheduleToolbar";
-import { WeekList } from "@/components/schedule/WeekList";
+import type { SaveFeedback } from "@/components/athlete/RunFeedback";
+import { CalendarScreen } from "@/components/calendar/CalendarScreen";
+import { WeekCard } from "@/components/schedule/WeekCard";
 import { useSchedule } from "@/components/schedule/useSchedule";
 import { ErrorNotice } from "@/components/ui/ErrorNotice";
-import { Screen } from "@/components/ui/Screen";
-import { getMonthDates } from "@/lib/mileage";
-import type { Workout } from "@/types";
+import type { LockedWorkout, Workout } from "@/types";
 
 interface Props {
   workouts: Workout[];
+  locked: LockedWorkout[];
   error: string | null;
   onRefresh?: () => Promise<void>;
   onUpdateCompletion: UpdateCompletion;
+  onSaveFeedback: SaveFeedback;
 }
 
-export function AthleteCalendar({ workouts, error, onRefresh, onUpdateCompletion }: Props) {
-  const schedule = useSchedule(workouts, "week");
-  const { view, selectedDate, today, workout, openDay, summary } = schedule;
+export function AthleteCalendar({ workouts, locked, error, onRefresh, onUpdateCompletion, onSaveFeedback }: Props) {
+  const schedule = useSchedule(workouts, { locked });
+  const { selectedDate, setSelectedDate, today, workout, lockedDay, completed } = schedule;
   return (
-    <Screen title="Calendar" subtitle={summary} toolbar={<ScheduleToolbar schedule={schedule} />} onRefresh={onRefresh}>
+    <CalendarScreen workouts={workouts} locked={locked} selectedDate={selectedDate} today={today} onSelectDate={setSelectedDate} onRefresh={onRefresh}>
       <ErrorNotice message={error} />
-      {view === "day" ? <AthleteDay date={selectedDate} today={today} workout={workout} onUpdateCompletion={onUpdateCompletion} /> : null}
-      {view === "week" ? <WeekList schedule={schedule} onSelectDate={openDay} /> : null}
-      {view === "month" ? <MonthView dates={getMonthDates(selectedDate)} workouts={workouts} selectedDate={selectedDate} onSelectDate={openDay} /> : null}
-    </Screen>
+      <AthleteDay
+        date={selectedDate}
+        today={today}
+        workout={workout}
+        locked={lockedDay}
+        workouts={workouts}
+        lockedDates={locked.map((item) => item.date)}
+        milesThisWeek={completed}
+        onUpdateCompletion={onUpdateCompletion}
+        onSaveFeedback={onSaveFeedback}
+      />
+      <WeekCard schedule={schedule} />
+    </CalendarScreen>
   );
 }

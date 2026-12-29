@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { AccessibilityInfo } from "react-native";
+import { LockedDay } from "@/components/athlete/LockedDay";
+import type { SaveFeedback } from "@/components/athlete/RunFeedback";
 import { RunLogCard } from "@/components/athlete/RunLogCard";
 import { WorkoutSummary } from "@/components/schedule/WorkoutSummary";
 import { ErrorNotice } from "@/components/ui/ErrorNotice";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { LogRunModal } from "@/components/workout/LogRunModal";
 import { formatMiles } from "@/lib/mileage";
-import type { Workout } from "@/types";
+import { describeRestDay, getRunHighlight } from "@/lib/progress";
+import type { LockedWorkout, Workout } from "@/types";
 import { getErrorMessage } from "@/lib/errors";
 
 export type UpdateCompletion = (workoutId: string, completed: boolean, actualMiles: number | null) => Promise<void>;
@@ -15,13 +18,21 @@ interface Props {
   date: string;
   today: string;
   workout?: Workout;
+  /** Set when the coach has planned this day but not shared it yet. */
+  locked?: LockedWorkout;
+  /** Every workout the athlete can see, for comparing this run with earlier ones. */
+  workouts: Workout[];
+  lockedDates: string[];
+  milesThisWeek: number;
   onUpdateCompletion: UpdateCompletion;
+  onSaveFeedback: SaveFeedback;
 }
 
 /** The athlete's view of one day, including logging the run. */
-export function AthleteDay({ date, today, workout, onUpdateCompletion }: Props) {
+export function AthleteDay({ date, today, workout, locked, workouts, lockedDates, milesThisWeek, onUpdateCompletion, onSaveFeedback }: Props) {
   const [editingLog, setEditingLog] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [finishedId, setFinishedId] = useState<string | null>(null);
   // Tied to its date so the message disappears when the athlete moves on.
   const [saveError, setSaveError] = useState<{ date: string; message: string } | null>(null);
   const canComplete = workout?.activity_type === "run" && !workout.completed_at && date <= today;
@@ -31,7 +42,10 @@ export function AthleteDay({ date, today, workout, onUpdateCompletion }: Props) 
     setSaveError(null);
     try {
       await onUpdateCompletion(target.id, completed, miles);
-      if (completed && !target.completed_at) AccessibilityInfo.announceForAccessibility("Run complete");
+      if (completed && !target.completed_at) {
+        setFinishedId(target.id);
+        AccessibilityInfo.announceForAccessibility("Run complete");
+      }
     } catch (caught) {
       setSaveError({
         date: target.date,
@@ -49,14 +63,18 @@ export function AthleteDay({ date, today, workout, onUpdateCompletion }: Props) 
         <RunLogCard
           workout={workout}
           saving={saving}
+          justFinished={finishedId === workout.id}
+          highlight={getRunHighlight(workout, workouts, lockedDates)}
           onChangeMiles={(miles) => void update(workout, true, miles)}
           onEdit={() => setEditingLog(true)}
           onUndo={() => void update(workout, false, null)}
+          onSaveFeedback={onSaveFeedback}
         />
       ) : null}
-      <WorkoutSummary
+      {locked && !workout ? <LockedDay locked={locked} /> : <WorkoutSummary
         workout={workout}
-        emptyMessage="This day is open. Ask your coach if you’re unsure what to do."
+        emptyMessage={date < today ? "Nothing was planned for this day." : "Nothing shared for this day yet. Ask your coach if you’re unsure what to do."}
+        noNotesMessage={workout?.activity_type === "rest" ? describeRestDay(milesThisWeek) : undefined}
         action={canComplete && workout ? (
           <PrimaryButton
             disabled={saving}
@@ -64,7 +82,7 @@ export function AthleteDay({ date, today, workout, onUpdateCompletion }: Props) 
             onPress={() => void update(workout, true, workout.planned_miles)}
           />
         ) : undefined}
-      />
+      />}
       {workout?.activity_type === "run" ? (
         <LogRunModal
           visible={editingLog}

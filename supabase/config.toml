@@ -1,0 +1,3 @@
+# The function checks its own secret, so the scheduler doesn't need a user's login.
+[functions.coach-reminders]
+verify_jwt = false

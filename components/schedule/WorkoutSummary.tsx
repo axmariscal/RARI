@@ -7,12 +7,14 @@ import type { Workout } from "@/types";
 interface Props {
   workout?: Workout;
   emptyMessage: string;
+  /** Shown when the coach wrote no notes. */
+  noNotesMessage?: string;
   /** Main action for the day. */
   action?: ReactNode;
 }
 
 /** One day's workout: what it is, how far, and the coach's notes. */
-export function WorkoutSummary({ workout, emptyMessage, action }: Props) {
+export function WorkoutSummary({ workout, emptyMessage, noNotesMessage = "No notes for this one.", action }: Props) {
   const status = workout?.completed_at ? "Completed" : workout?.activity_type === "run" ? "Planned" : null;
   return (
     <View className="rounded-3xl border border-line bg-surface p-5">
@@ -24,7 +26,7 @@ export function WorkoutSummary({ workout, emptyMessage, action }: Props) {
         </View>
       ) : null}
       <Text className={`mt-4 text-base leading-7 ${workout?.notes ? "text-ink" : "text-muted"}`}>
-        {workout ? workout.notes || "No notes for this one." : emptyMessage}
+        {workout ? workout.notes || noNotesMessage : emptyMessage}
       </Text>
       {action ? <View className="mt-5">{action}</View> : null}
     </View>

@@ -1,35 +1,45 @@
 import { Pressable, Text, View } from "react-native";
+import { FinishMark } from "@/components/athlete/FinishMark";
+import { RunFeedback, type SaveFeedback } from "@/components/athlete/RunFeedback";
 import { formatMiles } from "@/lib/mileage";
 import type { Workout } from "@/types";
 
 interface Props {
   workout: Workout;
   saving: boolean;
+  /** True right after the athlete finishes the run. */
+  justFinished: boolean;
+  /** Something encouraging and true about this run. */
+  highlight: string | null;
   onChangeMiles: (miles: number) => void;
   onEdit: () => void;
   onUndo: () => void;
+  onSaveFeedback: SaveFeedback;
 }
 
-export function RunLogCard({ workout, saving, onChangeMiles, onEdit, onUndo }: Props) {
+export function RunLogCard({ workout, saving, justFinished, highlight, onChangeMiles, onEdit, onUndo, onSaveFeedback }: Props) {
   const miles = workout.actual_miles;
   return (
-    <View className="mb-3 rounded-3xl border border-line bg-surface p-5">
-      <View className="mb-3 flex-row items-center justify-between">
-        <Text className="text-base font-bold text-ink">✓ Run complete</Text>
+    <View className="mb-3 overflow-hidden rounded-3xl border border-line bg-surface">
+      <View className="items-center border-b border-line px-5 pb-5 pt-6">
+        <FinishMark animate={justFinished} />
+        <Text accessibilityRole="header" className="mt-3 text-2xl font-bold tracking-tight text-ink">
+          {miles !== null ? `${formatMiles(miles)} ${miles === 1 ? "mile" : "miles"}, done` : "Run complete"}
+        </Text>
+        {highlight ? <Text className="mt-1 text-center text-base text-muted">{highlight}</Text> : null}
         {/* Without a plan the row only exists as a completed run, so it can't be un-completed. */}
         {workout.planned_miles !== null ? (
-          <Pressable disabled={saving} accessibilityRole="button" accessibilityLabel="Undo run complete" onPress={onUndo} className="-my-3 -mr-3 h-11 justify-center px-3">
+          <Pressable disabled={saving} accessibilityRole="button" accessibilityLabel="Undo run complete" onPress={onUndo} className="absolute right-1 top-1 h-11 justify-center px-4">
             <Text className="text-sm font-semibold text-accent">Undo</Text>
           </Pressable>
         ) : null}
       </View>
-      <View className="flex-row items-center justify-between">
+      <View className="flex-row items-center justify-between px-5 py-4">
         <Pressable disabled={saving} accessibilityRole="button" accessibilityLabel={miles === null ? "Add distance" : `You ran ${formatMiles(miles)} miles. Edit distance`} onPress={onEdit} className="min-h-11 justify-center">
-          <Text className="text-sm font-medium text-muted">{miles === null ? "Distance not logged" : "You ran"}</Text>
-          <View className="mt-1 flex-row items-baseline gap-2">
-            {miles !== null ? <Text className="text-2xl font-bold text-ink">{formatMiles(miles)} mi</Text> : null}
-            <Text className="text-sm font-semibold text-accent">{miles === null ? "Add distance" : "Edit"}</Text>
-          </View>
+          <Text className="text-base text-ink">
+            {miles === null ? "Distance not logged  " : `You ran ${formatMiles(miles)} mi  `}
+            <Text className="text-sm font-semibold text-accent">{miles === null ? "Add" : "Edit"}</Text>
+          </Text>
         </Pressable>
         {miles !== null ? (
           <View className="flex-row gap-2">
@@ -49,6 +59,7 @@ export function RunLogCard({ workout, saving, onChangeMiles, onEdit, onUndo }: P
           </View>
         ) : null}
       </View>
+      <RunFeedback key={workout.id} workout={workout} onSave={onSaveFeedback} />
     </View>
   );
 }

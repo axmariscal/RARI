@@ -6,6 +6,7 @@ import { AppState, Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppProvider } from "@/lib/AppContext";
 import { MessagesProvider } from "@/lib/MessagesContext";
+import { TeamProvider } from "@/lib/TeamContext";
 import { supabase } from "@/lib/supabase";
 import { useTheme } from "@/theme";
 
@@ -37,10 +38,12 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AppProvider>
-        <MessagesProvider>
-          <StatusBar style="auto" />
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.canvas } }} />
-        </MessagesProvider>
+        <TeamProvider>
+          <MessagesProvider>
+            <StatusBar style="auto" />
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.canvas } }} />
+          </MessagesProvider>
+        </TeamProvider>
       </AppProvider>
     </SafeAreaProvider>
   );

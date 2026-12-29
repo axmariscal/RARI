@@ -9,7 +9,7 @@ interface Props {
   onPress: () => void;
 }
 
-/** Button for the plum title bar. */
+/** Button for the top corners of a page. */
 export function HeaderButton({ label, accessibilityLabel, symbol = false, onPress }: Props) {
   return (
     <GlassSurface style={{ borderRadius: 22 }}>
@@ -19,7 +19,7 @@ export function HeaderButton({ label, accessibilityLabel, symbol = false, onPres
         onPress={onPress}
         className={`h-11 min-w-11 items-center justify-center ${symbol ? "" : "px-4"}`}
       >
-        <Text className={symbol ? "text-2xl text-white" : "text-sm font-semibold text-white"}>{label}</Text>
+        <Text className={symbol ? "text-2xl text-accent" : "text-sm font-semibold text-accent"}>{label}</Text>
       </Pressable>
     </GlassSurface>
   );

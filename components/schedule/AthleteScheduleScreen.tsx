@@ -5,7 +5,7 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useAppData } from "@/lib/AppContext";
 
 export function AthleteScheduleScreen({ backTo }: { backTo: Href }) {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, date } = useLocalSearchParams<{ id: string; date?: string }>();
   const { athletes } = useAppData();
   const athlete = athletes.find((item) => item.id === id);
   const goBack = () => {
@@ -21,5 +21,5 @@ export function AthleteScheduleScreen({ backTo }: { backTo: Href }) {
       </View>
     );
   }
-  return <CoachSchedule key={athlete.id} athlete={athlete} onBack={goBack} />;
+  return <CoachSchedule key={`${athlete.id}-${date}`} athlete={athlete} initialDate={date} onBack={goBack} />;
 }

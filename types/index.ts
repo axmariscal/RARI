@@ -8,6 +8,8 @@ export interface Athlete {
 
 export type WorkoutActivityType = "run" | "rest" | "cross_training";
 
+export type RunType = "easy" | "workout" | "long";
+
 export interface Workout {
   id: string;
   athlete_id: string;
@@ -15,11 +17,67 @@ export interface Workout {
   activity_type: WorkoutActivityType;
   planned_miles: number | null;
   notes: string;
+  /** Set when the coach picks a type that the notes don't already say. */
+  run_type: RunType | null;
   actual_miles: number | null;
   completed_at: string | null;
+  /** How the run felt, from 1 (very easy) to 5 (all out). */
+  effort: number | null;
+  athlete_note: string;
+  coach_reply: string;
+  coach_replied_at: string | null;
+  /** When the athlete can see this workout. Null follows the coach's setting. */
+  release_mode: WorkoutReleaseMode | null;
+  /** HH:MM, for the modes that open at a set time. */
+  release_time: string | null;
 }
 
-export type ScheduleView = "day" | "week" | "month";
+export type WorkoutReleaseMode = "immediate" | "night_before" | "day_of" | "manual";
+export type ReleaseMode = WorkoutReleaseMode | "weekly";
+export type ReleasePreview = "type" | "exists" | "nothing";
+
+export interface CoachSettings {
+  time_zone: string;
+  release_mode: ReleaseMode;
+  /** 0 is Monday. */
+  release_weekday: number;
+  release_time: string;
+  release_preview: ReleasePreview;
+  planning_rhythm: "weekly" | "monthly";
+  summary_enabled: boolean;
+  summary_time: string;
+}
+
+/** What an athlete may know about a workout that hasn't opened yet. */
+export interface LockedWorkout {
+  date: string;
+  activity_type: WorkoutActivityType | null;
+  releases_at: string | null;
+}
+
+export type ReportKind = "injury" | "illness" | "away";
+
+export interface AthleteReport {
+  id: string;
+  athlete_id: string;
+  kind: ReportKind;
+  note: string;
+  created_at: string;
+  acknowledged_at: string | null;
+  resolved_at: string | null;
+}
+
+export interface WeekPass {
+  athlete_id: string;
+  week_start: string;
+}
+
+export interface GoalRace {
+  athlete_id: string;
+  name: string;
+  race_date: string;
+}
+
 export type AccountRole = "coach" | "athlete";
 
 export interface LocalData {

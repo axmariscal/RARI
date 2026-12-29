@@ -15,9 +15,6 @@
     "accent-soft": "#F6EAF1",
     "primary": "#701A50",
     "disabled": "#CFC8CC",
-    "header": "#701A50",
-    "header-control": "#873F6C",
-    "header-line": "#A3678C",
     "danger": "#B42318",
     "danger-soft": "#FEF3F2",
     "danger-line": "#F9CFCB",
@@ -25,7 +22,15 @@
     "avatar-1": "#F1E1EA",
     "avatar-2": "#E5E4F0",
     "avatar-3": "#E0EBE8",
-    "avatar-4": "#F0E8DD"
+    "avatar-4": "#F0E8DD",
+    "run-easy": "#C98FB0",
+    "run-workout": "#701A50",
+    "run-long": "#E08A35",
+    "cross": "#4C9483",
+    "warm": "#FBE6D2",
+    "warm-ink": "#6B3A08",
+    "cool": "#DCEBE6",
+    "cool-ink": "#1F4A40"
   },
   "dark": {
     "canvas": "#131013",
@@ -43,9 +48,6 @@
     "accent-soft": "#43243A",
     "primary": "#94306D",
     "disabled": "#51484E",
-    "header": "#3D112C",
-    "header-control": "#5E2C4A",
-    "header-line": "#7C4767",
     "danger": "#FDA29B",
     "danger-soft": "#3A1A1A",
     "danger-line": "#6B2F2C",
@@ -53,6 +55,14 @@
     "avatar-1": "#4B2A3E",
     "avatar-2": "#383650",
     "avatar-3": "#2A423C",
-    "avatar-4": "#483B29"
+    "avatar-4": "#483B29",
+    "run-easy": "#8F6480",
+    "run-workout": "#F0A6CF",
+    "run-long": "#F0A35E",
+    "cross": "#6FB5A3",
+    "warm": "#48301A",
+    "warm-ink": "#FAD3AC",
+    "cool": "#203A34",
+    "cool-ink": "#BFE3D9"
   }
 }

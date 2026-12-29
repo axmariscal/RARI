@@ -20,6 +20,16 @@ Without Supabase credentials, the app opens in **Local demo mode** with sample a
 5. Athletes can view their assigned schedule, mark runs complete, optionally record actual mileage separately from planned mileage, and add a profile photo. Photos are center-cropped, resized to 512 × 512 JPEG, compressed, and stored in a private bucket with a 1 MB limit.
 6. A single login can have both workspaces. After linking an athlete profile to an existing coach login, use **Athlete workspace** and **Coach workspace** to switch without signing out. Workspace choice only controls the app view; Supabase row-level security continues to enforce access.
 
+### Turning on coach reminders (optional)
+
+Everything except push notifications works after running `supabase/schema.sql`. Push also needs:
+
+1. An Expo project: run `npx eas-cli init`, which adds its id to `app.json`, then make a development or store build. Push notifications need a real phone.
+2. The sender. Choose a long random secret, then run `npx supabase functions deploy coach-reminders` and `npx supabase secrets set REMINDERS_SECRET=<your secret>`.
+3. A schedule. In the Supabase dashboard, open **Integrations → Cron** and call the `coach-reminders` function every 15 minutes with the header `x-reminders-secret: <your secret>`.
+
+Coaches then turn notifications on from **Account**.
+
 The Supabase client persists sessions in AsyncStorage and refreshes tokens while the native app is active. Next.js cookie helpers and middleware are not used in this Expo app.
 The client uses only the Supabase publishable key. Never put a service-role key in the app.
 
@@ -29,6 +39,11 @@ The client uses only the Supabase publishable key. Never put a service-role key 
 - Coach-assigned runs (positive planned mileage), explicit rest days, and cross-training sessions; days with no entry remain unplanned. Coaches can remove plans without deleting completed-run history.
 - Athlete run completion and optional actual mileage, stored separately from coach-owned planned mileage.
 - Weekly and monthly starter templates from 10 to 120 miles, with 0–5 selectable quality workout days, automatic rest-day placement by default or optional manual weekday rest selection, confirmation for more than two selected rest days, optional double-threshold days, a Saturday/Sunday long run, and double-run split notes at 65+ miles. Seven rest days create a zero-mile recovery week. Monthly plans can build up or hold steady, start quality workouts in a selected week, and preview daily mileage by expanding each week.
-- Day, week, and month schedule views.
-- Team announcements for practice, race, and general updates, with an optional date, time, and place. Athletes confirm with **Got it**, coaches see who has confirmed, and changing the details asks everyone to confirm again. There are no replies, private messages, or push notifications yet.
+- A calendar for athletes and coaches: swipe between months, scroll down to fold the month into one week, and see the selected day underneath. Marks show easy runs, workouts, long runs, and cross-training. Browsers change months with the arrows instead of swiping.
+- Coach home with today's progress, who needs attention, how far ahead the team is planned, and every athlete's week on one board.
+- Team announcements for practice, race, and general updates, with an optional date, time, and place. Athletes confirm with **Got it**, coaches see who has confirmed, and changing the details asks everyone to confirm again. There are no group replies or private messages yet.
+- Run feedback: athletes rate how a run felt from 1 to 5 and can add a note; coaches reply to the run. Weeks on plan counts weeks with at least 80% of planned runs and rest days followed. Coaches can excuse a week.
+- Plan release: coaches choose when athletes see workouts (right away, weekly, the night before, on the day, or by hand) and can override any workout. The database withholds miles and notes until then, not just the screen.
+- Injury, illness and away reports, visible only to the athlete and their coach.
+- Coach reminders: health reports arrive right away; everything else is one summary a day and at most two planning alerts, never between 9 PM and 7 AM.
 - No wearable integrations, GPS tracking, auto-generated plans, or structured interval builder.

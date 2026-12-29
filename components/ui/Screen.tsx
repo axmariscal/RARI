@@ -1,33 +1,34 @@
-import { useState, type ReactNode } from "react";
-import { Platform, RefreshControl, ScrollView, Text, View } from "react-native";
-import { StatusBar } from "expo-status-bar";
+import { useState, type ReactElement, type ReactNode } from "react";
+import { Platform, RefreshControl, Text, View, type RefreshControlProps } from "react-native";
+import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/theme";
 
 // On web the tab bar floats over the bottom of the page. iOS adds this space itself.
-const WEB_TAB_BAR_SPACE = 104;
+export const WEB_TAB_BAR_SPACE = 104;
+
+const BAR_HEIGHT = 48;
+const BAR = { position: "absolute", left: 0, right: 0, top: 0, height: BAR_HEIGHT } as const;
+const FILL = { position: "absolute", left: 0, right: 0, top: 0, bottom: 0 } as const;
 
 interface Props {
   title: string;
   subtitle?: string;
-  leading?: ReactNode;
+  /** Stays in the top corner while the page scrolls. */
   trailing?: ReactNode;
-  /** Extra row below the plum bar, such as a search field or view switcher. */
+  /** Extra row below the title, such as a search field. */
   toolbar?: ReactNode;
   children: ReactNode;
   wide?: boolean;
   onRefresh?: () => Promise<void>;
 }
 
-/** Solid plum title bar with scrolling content below it. */
-export function Screen({ title, subtitle, leading, trailing, toolbar, children, wide = false, onRefresh }: Props) {
-  const insets = useSafeAreaInsets();
+export function usePullToRefresh(onRefresh?: () => Promise<void>): ReactElement<RefreshControlProps> | undefined {
   const theme = useTheme();
   const [refreshing, setRefreshing] = useState(false);
-  const column = `mx-auto w-full ${wide ? "max-w-5xl" : "max-w-2xl"}`;
+  if (!onRefresh) return undefined;
 
   const refresh = async () => {
-    if (!onRefresh) return;
     setRefreshing(true);
     try {
       await onRefresh();
@@ -35,35 +36,78 @@ export function Screen({ title, subtitle, leading, trailing, toolbar, children, 
       setRefreshing(false);
     }
   };
+  return <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={theme.accent} />;
+}
+
+/** Keeps the page clear of the clock and camera. */
+export function TopInset() {
+  const insets = useSafeAreaInsets();
+  return <View style={{ height: insets.top + (Platform.OS === "web" ? 8 : 0) }} />;
+}
+
+/** Compact bar for pages opened from another one. */
+export function PageBar({ title, leading, trailing }: { title: string; leading: ReactNode; trailing?: ReactNode }) {
+  return (
+    <View className="mx-auto w-full max-w-2xl flex-row items-center gap-3 px-5" style={{ height: BAR_HEIGHT }}>
+      <View className="flex-1 items-start">{leading}</View>
+      <Text accessibilityRole="header" numberOfLines={1} className="max-w-[45%] text-base font-bold text-ink">{title}</Text>
+      <View className="flex-1 items-end">{trailing}</View>
+    </View>
+  );
+}
+
+/** A large title that scrolls away with the page and leaves a small one in its place. */
+export function Screen({ title, subtitle, trailing, toolbar, children, wide = false, onRefresh }: Props) {
+  const refreshControl = usePullToRefresh(onRefresh);
+  const column = `mx-auto w-full ${wide ? "max-w-5xl" : "max-w-2xl"}`;
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((event) => {
+    scrollY.value = event.contentOffset.y;
+  });
+  const bar = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [2, 14], [0, 1], "clamp") }));
+  const smallTitle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [30, 44], [0, 1], "clamp") }));
 
   return (
     <View className="flex-1 bg-canvas">
-      <StatusBar style="light" />
-      <View className="bg-header px-5 pb-3" style={{ paddingTop: insets.top + (Platform.OS === "web" ? 12 : 4) }}>
-        <View className={column}>
-          <View className="min-h-11 flex-row items-center gap-3">
-            {leading}
-            <View className="min-w-0 flex-1">
-              <Text accessibilityRole="header" numberOfLines={1} className={`font-bold tracking-tight text-white ${leading ? "text-lg" : "text-2xl"}`}>{title}</Text>
-              {subtitle ? <Text numberOfLines={1} className="mt-0.5 text-sm text-white/80">{subtitle}</Text> : null}
+      <TopInset />
+      <View className="flex-1">
+        <Animated.ScrollView
+          style={{ flex: 1 }}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          // Lets iOS add room for the native tab bar.
+          contentInsetAdjustmentBehavior="automatic"
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          refreshControl={refreshControl}
+        >
+          <View className="px-5" style={{ paddingBottom: Platform.OS === "web" ? WEB_TAB_BAR_SPACE : 32 }}>
+            <View className={column}>
+              <View className={`justify-center ${trailing ? "pr-24" : ""}`} style={{ minHeight: BAR_HEIGHT }}>
+                <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit className="text-[32px] font-bold leading-[40px] tracking-tight text-ink">{title}</Text>
+              </View>
+              {subtitle ? <Text numberOfLines={1} className="text-base text-muted">{subtitle}</Text> : null}
+              {toolbar ? <View className="mt-3">{toolbar}</View> : null}
+              <View className="pt-4">{children}</View>
             </View>
-            {trailing}
+          </View>
+        </Animated.ScrollView>
+
+        <View style={BAR} pointerEvents="box-none">
+          <Animated.View style={[FILL, bar]} pointerEvents="none">
+            <View className="flex-1 border-b border-line bg-canvas" />
+          </Animated.View>
+          <View className="flex-1 px-5" pointerEvents="box-none">
+            <View className={`${column} flex-1 items-center justify-center`} pointerEvents="box-none">
+              {/* Repeats the large title, so screen readers skip it. */}
+              <Animated.View style={smallTitle} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <Text numberOfLines={1} className="text-base font-bold text-ink">{title}</Text>
+              </Animated.View>
+              {trailing ? <View className="absolute bottom-0 right-0 top-0 justify-center">{trailing}</View> : null}
+            </View>
           </View>
         </View>
       </View>
-      {toolbar ? <View className="px-5 pb-1 pt-3"><View className={column}>{toolbar}</View></View> : null}
-      <ScrollView
-        style={{ flex: 1 }}
-        // Lets iOS add room for the native tab bar.
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        contentContainerClassName={`px-5 pb-8 ${toolbar ? "pt-2" : "pt-4"}`}
-        contentContainerStyle={Platform.OS === "web" ? { paddingBottom: WEB_TAB_BAR_SPACE } : undefined}
-        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={theme.accent} /> : undefined}
-      >
-        <View className={column}>{children}</View>
-      </ScrollView>
     </View>
   );
 }

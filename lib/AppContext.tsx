@@ -1,12 +1,15 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
 import type { Session } from "@supabase/supabase-js";
+import { AppState } from "react-native";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import type { AccountRole, Athlete, LocalData, Workout, WorkoutActivityType } from "@/types";
+import type { AccountRole, Athlete, LocalData, LockedWorkout, RunType, Workout, WorkoutActivityType, WorkoutReleaseMode } from "@/types";
 import { addDays, toISODate } from "@/lib/mileage";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { uploadCompressedAvatar } from "@/lib/avatarStorage";
 import { getErrorMessage } from "@/lib/errors";
+import { turnOffNotifications } from "@/lib/notifications";
+import { NEW_WORKOUT_FIELDS } from "@/lib/workout";
 
 const STORAGE_KEY = "@stride-coach/local-data-v1";
 const DEMO_SEED_VERSION_KEY = "@stride-coach/demo-seed-version";
@@ -15,11 +18,16 @@ const PENDING_ATHLETE_INVITE_KEY = "@stride-coach/pending-athlete-invite";
 const PENDING_ACCOUNT_ROLE_KEY = "@stride-coach/pending-account-role";
 const ACTIVE_ACCOUNT_ROLE_KEY = "@stride-coach/active-account-role:";
 
+/** The choices a coach makes about a workout beyond what it is. */
+export type WorkoutOptions = Pick<Workout, "release_mode" | "release_time" | "run_type">;
+
 interface AppContextValue {
   athletes: Athlete[];
   workouts: Workout[];
   athleteProfile: Athlete | null;
   athleteWorkouts: Workout[];
+  /** The signed-in athlete's workouts that their coach hasn't opened yet. */
+  lockedWorkouts: LockedWorkout[];
   accountRoles: AccountRole[];
   activeRole: AccountRole;
   session: Session | null;
@@ -35,9 +43,13 @@ interface AppContextValue {
   createAthlete: (name: string) => Promise<void>;
   createAthleteInvite: (athleteId: string) => Promise<string>;
   updateAvatar: (athleteId: string, uri: string, width: number, height: number) => Promise<void>;
-  saveWorkout: (athleteId: string, date: string, activityType: WorkoutActivityType, plannedMiles: number | null, notes: string) => Promise<void>;
+  saveWorkout: (athleteId: string, date: string, activityType: WorkoutActivityType, plannedMiles: number | null, notes: string, options: WorkoutOptions) => Promise<void>;
   removeWorkout: (athleteId: string, date: string) => Promise<void>;
   updateWorkoutCompletion: (workoutId: string, completed: boolean, actualMiles: number | null) => Promise<void>;
+  saveRunFeedback: (workoutId: string, effort: number | null, note: string) => Promise<void>;
+  replyToRun: (workoutId: string, reply: string) => Promise<void>;
+  /** Opens workouts for their athletes now, whatever the coach's setting. */
+  releaseWorkouts: (workoutIds: string[]) => Promise<void>;
   replaceWeekWorkouts: (athleteId: string, weekStart: string, plannedWorkouts: Workout[]) => Promise<void>;
   replaceScheduleRange: (athleteId: string, rangeStart: string, rangeEnd: string, plannedWorkouts: Workout[]) => Promise<void>;
 }
@@ -53,6 +65,13 @@ function normalizeWorkout(workout: {
   notes?: string | null;
   actual_miles?: number | string | null;
   completed_at?: string | null;
+  effort?: number | null;
+  athlete_note?: string | null;
+  coach_reply?: string | null;
+  coach_replied_at?: string | null;
+  release_mode?: string | null;
+  release_time?: string | null;
+  run_type?: string | null;
 }): Workout {
   const legacyMiles = workout.planned_miles == null ? null : Number(workout.planned_miles);
   const activityType = workout.activity_type ?? (legacyMiles === null || legacyMiles === 0 ? "rest" : "run");
@@ -68,7 +87,14 @@ function normalizeWorkout(workout: {
     planned_miles: normalizedType === "run" ? legacyMiles : null,
     notes: workout.notes ?? "",
     actual_miles: workout.actual_miles == null ? null : Number(workout.actual_miles),
-    completed_at: workout.completed_at ?? null
+    completed_at: workout.completed_at ?? null,
+    effort: workout.effort ?? null,
+    athlete_note: workout.athlete_note ?? "",
+    coach_reply: workout.coach_reply ?? "",
+    coach_replied_at: workout.coach_replied_at ?? null,
+    release_mode: (workout.release_mode ?? null) as WorkoutReleaseMode | null,
+    release_time: workout.release_time?.slice(0, 5) ?? null,
+    run_type: (workout.run_type ?? null) as RunType | null
   };
 }
 
@@ -76,7 +102,8 @@ function toInviteError(error: { code: string }) {
   return error.code === "23505" ? new Error("This login is already connected to another athlete profile.") : error;
 }
 
-const WORKOUT_COLUMNS = "id, athlete_id, date, activity_type, planned_miles, notes, actual_miles, completed_at";
+// Every column, so the app keeps working on a database that predates the newest ones.
+const WORKOUT_COLUMNS = "*";
 const PAGE_SIZE = 1000;
 
 /** Supabase caps how many rows one request returns, so keep asking until every workout is loaded. */
@@ -102,6 +129,15 @@ async function fetchAllWorkouts(athleteIds: string[]): Promise<Workout[]> {
     total = count ?? Infinity;
   }
   return [...byId.values()];
+}
+
+async function fetchLockedWorkouts(): Promise<LockedWorkout[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase.rpc("get_locked_workouts");
+  // Databases that predate plan release have nothing to hide.
+  if (error?.code === "PGRST202") return [];
+  if (error) throw error;
+  return data as LockedWorkout[];
 }
 
 function makeDemoData(): LocalData {
@@ -131,8 +167,8 @@ function makeMonthlyDemoWorkouts(athletes: Athlete[], referenceDate: string): Wo
   athletes.forEach((athlete, athleteIndex) => {
     const schedule = schedules[athleteIndex % schedules.length];
     const notes = schedule.weekdays.length === 3
-      ? ["Easy conversational run.", "Steady aerobic run.", "Long run; build gradually and keep the effort relaxed."]
-      : ["Easy conversational run.", "Steady aerobic run.", "Recovery pace; keep it comfortable.", "Long run; build gradually and keep the effort relaxed."];
+      ? ["Easy conversational run.", "Steady aerobic run.", "Long run · build gradually and keep the effort relaxed."]
+      : ["Easy conversational run.", "Steady aerobic run.", "Recovery pace; keep it comfortable.", "Long run · build gradually and keep the effort relaxed."];
     for (let day = 1; day <= daysInMonth; day += 1) {
       const workoutDate = new Date(year, month, day);
       const weekday = (workoutDate.getDay() + 6) % 7;
@@ -143,6 +179,7 @@ function makeMonthlyDemoWorkouts(athletes: Athlete[], referenceDate: string): Wo
       // Leave the second athlete's recent runs unlogged so the demo shows both states.
       const completed = isoDate < referenceDate && !(athleteIndex === 1 && isoDate >= addDays(referenceDate, -7));
       workouts.push({
+        ...NEW_WORKOUT_FIELDS,
         id: `demo-${athlete.id}-${isoDate}`,
         athlete_id: athlete.id,
         date: isoDate,
@@ -198,6 +235,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [athleteProfile, setAthleteProfile] = useState<Athlete | null>(null);
   const [athleteWorkouts, setAthleteWorkouts] = useState<Workout[]>([]);
+  const [lockedWorkouts, setLockedWorkouts] = useState<LockedWorkout[]>([]);
   const [accountRoles, setAccountRoles] = useState<AccountRole[]>(["coach"]);
   const [activeRole, setActiveRoleState] = useState<AccountRole>("coach");
   const optimisticWorkoutId = useRef(0);
@@ -262,9 +300,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (ownAthleteResult.error) throw ownAthleteResult.error;
       const profile = ownAthleteResult.data as Athlete | null;
 
-      const [coachWorkouts, ownWorkouts] = await Promise.all([
+      const [coachWorkouts, ownWorkouts, ownLocked] = await Promise.all([
         fetchAllWorkouts((coachAthletesResult.data ?? []).map((athlete) => athlete.id)),
-        fetchAllWorkouts(profile ? [profile.id] : [])
+        fetchAllWorkouts(profile ? [profile.id] : []),
+        profile ? fetchLockedWorkouts() : []
       ]);
 
       const roleList = [...roles];
@@ -273,6 +312,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setAthletes(coachAthletesResult.data ?? []);
       setWorkouts(coachWorkouts);
       setAthleteWorkouts(ownWorkouts);
+      setLockedWorkouts(ownLocked);
       await AsyncStorage.setItem(`${ACTIVE_ACCOUNT_ROLE_KEY}${userId}`, requestedRole);
       await AsyncStorage.removeItem(PENDING_ACCOUNT_ROLE_KEY);
       loadedUserId.current = userId;
@@ -331,6 +371,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setAthletes([]);
           setWorkouts([]);
           setAthleteWorkouts([]);
+          setLockedWorkouts([]);
           setAthleteProfile(null);
           setAccountRoles([]);
           setActiveRoleState("coach");
@@ -392,6 +433,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     if (!supabase) return;
+    // Needs the session, so it has to come first. Being offline shouldn't block signing out.
+    await turnOffNotifications().catch((caught: unknown) => console.warn("Unable to unlink notifications.", caught));
     const { error: authError } = await supabase.auth.signOut();
     if (authError) throw authError;
   }, []);
@@ -405,6 +448,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setError("Couldn’t refresh. Check your connection and try again.");
     }
   }, [loadSupabaseData, session]);
+
+  // Workouts can open, and coaches can reply, while an athlete's app is in the background.
+  useEffect(() => {
+    if (activeRole !== "athlete" || !session) return;
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void refresh();
+    });
+    return () => subscription.remove();
+  }, [activeRole, refresh, session]);
 
   const createAthlete = useCallback(async (name: string) => {
     if (supabase && session) {
@@ -471,7 +523,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     date: string,
     activityType: WorkoutActivityType,
     plannedMiles: number | null,
-    notes: string
+    notes: string,
+    options: WorkoutOptions
   ) => {
     if (activityType === "run" && (plannedMiles === null || !Number.isFinite(plannedMiles) || plannedMiles <= 0)) {
       throw new Error("Run plans need a mileage greater than zero.");
@@ -484,17 +537,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       throw new Error("A completed run cannot be changed to another activity. Remove its plan to keep the run log.");
     }
 
+    const plan = { athlete_id: athleteId, date, activity_type: activityType, planned_miles: plannedMiles, notes };
+    // Only what changed, so plain plans still save on a database that predates these columns.
+    const changedOptions = Object.fromEntries(
+      (Object.keys(options) as (keyof WorkoutOptions)[]).filter((key) => options[key] !== (previous?.[key] ?? null)).map((key) => [key, options[key]])
+    );
+
     if (supabase && session) {
-      const optimistic: Workout = {
-        id: `pending-workout-${++optimisticWorkoutId.current}`,
-        athlete_id: athleteId,
-        date,
-        activity_type: activityType,
-        planned_miles: plannedMiles,
-        notes,
-        actual_miles: previous?.actual_miles ?? null,
-        completed_at: previous?.completed_at ?? null
-      };
+      const optimistic: Workout = { ...NEW_WORKOUT_FIELDS, ...previous, ...plan, ...options, id: `pending-workout-${++optimisticWorkoutId.current}` };
       setWorkouts((current) => [
         ...current.filter((workout) => !(workout.athlete_id === athleteId && workout.date === date)),
         optimistic
@@ -504,7 +554,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const { data, error: upsertError } = await supabase
           .from("workouts")
           .upsert(
-            { athlete_id: athleteId, date, activity_type: activityType, planned_miles: plannedMiles, notes },
+            { ...plan, ...changedOptions },
             { onConflict: "athlete_id,date" }
           )
           .select(WORKOUT_COLUMNS)
@@ -528,16 +578,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    const saved: Workout = {
-      id: previous?.id ?? `workout-${Date.now()}`,
-      athlete_id: athleteId,
-      date,
-      activity_type: activityType,
-      planned_miles: plannedMiles,
-      notes,
-      actual_miles: previous?.actual_miles ?? null,
-      completed_at: previous?.completed_at ?? null
-    };
+    const saved: Workout = { ...NEW_WORKOUT_FIELDS, ...previous, ...plan, ...options, id: previous?.id ?? `workout-${Date.now()}` };
     const next = [...workouts.filter((workout) => !(workout.athlete_id === athleteId && workout.date === date)), saved];
     await persistDemo(athletes, next);
     setWorkouts(next);
@@ -598,7 +639,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       .from("workouts")
       .update({
         completed_at: completed ? workout.completed_at ?? new Date().toISOString() : null,
-        actual_miles: completed ? actualMiles : null
+        actual_miles: completed ? actualMiles : null,
+        // Feedback belongs to a finished run, so undoing the run clears it.
+        ...(!completed && (workout.effort !== null || workout.athlete_note) ? { effort: null, athlete_note: "" } : {})
       })
       .eq("id", workoutId)
       .select(WORKOUT_COLUMNS)
@@ -608,6 +651,57 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setAthleteWorkouts((current) => current.map((item) => item.id === workoutId ? saved : item));
     setWorkouts((current) => current.map((item) => item.id === workoutId ? saved : item));
   }, [activeRole, athleteProfile, athleteWorkouts, session]);
+
+  const saveRunFeedback = useCallback(async (workoutId: string, effort: number | null, note: string) => {
+    if (!supabase || !session || activeRole !== "athlete") throw new Error("Only the athlete can add how their run felt.");
+    const { data, error: updateError } = await supabase
+      .from("workouts")
+      .update({ effort, athlete_note: note })
+      .eq("id", workoutId)
+      .select(WORKOUT_COLUMNS)
+      .single();
+    if (updateError) throw updateError;
+    const saved = normalizeWorkout(data);
+    setAthleteWorkouts((current) => current.map((item) => item.id === workoutId ? saved : item));
+    setWorkouts((current) => current.map((item) => item.id === workoutId ? saved : item));
+  }, [activeRole, session]);
+
+  const replyToRun = useCallback(async (workoutId: string, reply: string) => {
+    if (supabase && session) {
+      const { data, error: updateError } = await supabase
+        .from("workouts")
+        .update({ coach_reply: reply })
+        .eq("id", workoutId)
+        .select(WORKOUT_COLUMNS)
+        .single();
+      if (updateError) throw updateError;
+      const saved = normalizeWorkout(data);
+      setWorkouts((current) => current.map((item) => item.id === workoutId ? saved : item));
+      return;
+    }
+    const next = workouts.map((item) => item.id === workoutId
+      ? { ...item, coach_reply: reply, coach_replied_at: reply ? new Date().toISOString() : null }
+      : item);
+    await persistDemo(athletes, next);
+    setWorkouts(next);
+  }, [athletes, persistDemo, session, workouts]);
+
+  const releaseWorkouts = useCallback(async (workoutIds: string[]) => {
+    const released = { release_mode: "immediate" as const, release_time: null };
+    const ids = new Set(workoutIds);
+    if (supabase && session) {
+      // Ids travel in the address of the request, which has a length limit.
+      for (let start = 0; start < workoutIds.length; start += 100) {
+        const { error: updateError } = await supabase.from("workouts").update(released).in("id", workoutIds.slice(start, start + 100));
+        if (updateError) throw updateError;
+      }
+      setWorkouts((current) => current.map((item) => ids.has(item.id) ? { ...item, ...released } : item));
+      return;
+    }
+    const next = workouts.map((item) => ids.has(item.id) ? { ...item, ...released } : item);
+    await persistDemo(athletes, next);
+    setWorkouts(next);
+  }, [athletes, persistDemo, session, workouts]);
 
   const replaceScheduleRange = useCallback(async (athleteId: string, rangeStart: string, rangeEnd: string, plannedWorkouts: Workout[]) => {
     if (rangeStart > rangeEnd || plannedWorkouts.some((workout) => workout.date < rangeStart || workout.date > rangeEnd)) {
@@ -634,6 +728,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       workout.completed_at !== null &&
       !plannedDates.has(workout.date)
     );
+    // A type picked for the old plan would mislabel the new one.
+    const clearsTypes = workouts.some((workout) => workout.athlete_id === athleteId && workout.run_type !== null && plannedDates.has(workout.date));
     if (supabase && session) {
       let savedWorkouts: Workout[] = [];
       if (applicableWorkouts.length > 0) {
@@ -645,7 +741,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               date,
               activity_type,
               planned_miles,
-              notes
+              notes,
+              ...(clearsTypes ? { run_type: null } : {})
             })),
             { onConflict: "athlete_id,date" }
           )
@@ -710,6 +807,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     workouts,
     athleteProfile,
     athleteWorkouts,
+    lockedWorkouts,
     accountRoles,
     activeRole,
     session,
@@ -728,9 +826,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     saveWorkout,
     removeWorkout,
     updateWorkoutCompletion,
+    saveRunFeedback,
+    replyToRun,
+    releaseWorkouts,
     replaceWeekWorkouts,
     replaceScheduleRange
-  }), [athletes, workouts, athleteProfile, athleteWorkouts, accountRoles, activeRole, session, loading, error, signIn, signUp, setActiveRole, redeemAthleteInvite, signOut, refresh, createAthlete, createAthleteInvite, updateAvatar, saveWorkout, removeWorkout, updateWorkoutCompletion, replaceWeekWorkouts, replaceScheduleRange]);
+  }), [athletes, workouts, athleteProfile, athleteWorkouts, lockedWorkouts, accountRoles, activeRole, session, loading, error, signIn, signUp, setActiveRole, redeemAthleteInvite, signOut, refresh, createAthlete, createAthleteInvite, updateAvatar, saveWorkout, removeWorkout, updateWorkoutCompletion, saveRunFeedback, replyToRun, releaseWorkouts, replaceWeekWorkouts, replaceScheduleRange]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

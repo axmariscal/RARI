@@ -1,57 +1,74 @@
-import { useState } from "react";
-import { Pressable, Text, useWindowDimensions, View } from "react-native";
-import { MonthView } from "@/components/calendar/MonthView";
+import { useMemo, useState } from "react";
+import { Pressable, Text, View } from "react-native";
+import { CalendarScreen } from "@/components/calendar/CalendarScreen";
+import { CoachReportCard } from "@/components/schedule/CoachReportCard";
+import { CoachRunCard } from "@/components/schedule/CoachRunCard";
 import { InviteAthleteModal } from "@/components/roster/InviteAthleteModal";
-import { ScheduleToolbar } from "@/components/schedule/ScheduleToolbar";
-import { WeekList } from "@/components/schedule/WeekList";
+import { TemplateChoice } from "@/components/schedule/TemplateChoice";
+import { WeekCard } from "@/components/schedule/WeekCard";
 import { WorkoutSummary } from "@/components/schedule/WorkoutSummary";
-import { useSchedule } from "@/components/schedule/useSchedule";
+import { formatWeekRange, useSchedule } from "@/components/schedule/useSchedule";
 import { ErrorNotice } from "@/components/ui/ErrorNotice";
 import { HeaderButton } from "@/components/ui/HeaderButton";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
-import { Screen } from "@/components/ui/Screen";
 import { EditWorkoutModal } from "@/components/workout/EditWorkoutModal";
 import { MonthlyTemplateModal } from "@/components/workout/MonthlyTemplateModal";
 import { WeeklyTemplateModal } from "@/components/workout/WeeklyTemplateModal";
 import { useAppData } from "@/lib/AppContext";
-import { formatMiles, fromISODate, getMonthDates } from "@/lib/mileage";
+import { fromISODate } from "@/lib/mileage";
+import { formatMoment, getRelease, isReleased } from "@/lib/release";
+import { useTeam } from "@/lib/TeamContext";
 import { hasWorkoutPlan } from "@/lib/workout";
 import type { Athlete } from "@/types";
 
 interface Props {
   athlete: Athlete;
+  /** The day to open on. Defaults to today. */
+  initialDate?: string;
   onBack: () => void;
 }
 
-export function CoachSchedule({ athlete, onBack }: Props) {
-  const { workouts, error, session, demoMode, createAthleteInvite, saveWorkout, removeWorkout, replaceWeekWorkouts, replaceScheduleRange, refresh } = useAppData();
-  const { width } = useWindowDimensions();
-  const athleteWorkouts = workouts.filter((workout) => workout.athlete_id === athlete.id);
-  const schedule = useSchedule(athleteWorkouts, "week");
-  const { view, selectedDate, setSelectedDate, workout, weekDates } = schedule;
+export function CoachSchedule({ athlete, initialDate, onBack }: Props) {
+  const { workouts, error, session, demoMode, createAthleteInvite, saveWorkout, removeWorkout, replaceWeekWorkouts, replaceScheduleRange, replyToRun, refresh } = useAppData();
+  const { settings, reports, passes, acknowledgeReport, setWeekExcused, refresh: refreshTeam } = useTeam();
+  const athleteWorkouts = useMemo(() => workouts.filter((workout) => workout.athlete_id === athlete.id), [athlete.id, workouts]);
+  const schedule = useSchedule(athleteWorkouts, { initialDate });
+  const { selectedDate, setSelectedDate, workout, weekDates } = schedule;
   const [editing, setEditing] = useState(false);
   const [inviting, setInviting] = useState(false);
+  const [choosingTemplate, setChoosingTemplate] = useState(false);
   const [buildingWeek, setBuildingWeek] = useState(false);
   const [buildingMonth, setBuildingMonth] = useState(false);
   const firstName = athlete.name.split(/\s+/)[0];
+  const weekStart = weekDates[0];
+  const report = reports.find((item) => item.athlete_id === athlete.id);
+  const excuseCard = (
+    <CoachReportCard
+      firstName={firstName}
+      report={report}
+      weekLabel={schedule.weekTitle === "This week" ? "this week" : `week of ${formatWeekRange(weekDates).split(" – ")[0]}`}
+      excused={passes.some((pass) => pass.athlete_id === athlete.id && pass.week_start === weekStart)}
+      onAcknowledge={acknowledgeReport}
+      onExcuse={(excused) => setWeekExcused(athlete.id, weekStart, excused)}
+    />
+  );
+  const now = new Date();
+  const release = workout && !isReleased(workout, settings, now) ? getRelease(workout, settings) : null;
   const planned = workout !== undefined && hasWorkoutPlan(workout);
 
   return (
     <>
-      <Screen
-        wide
-        title={athlete.name}
-        subtitle={schedule.summary}
-        leading={<HeaderButton symbol label="‹" accessibilityLabel="Go back" onPress={onBack} />}
-        trailing={view !== "day" ? (
-          <HeaderButton
-            label="Use template"
-            accessibilityLabel={`Build this ${view} from a template`}
-            onPress={() => (view === "month" ? setBuildingMonth(true) : setBuildingWeek(true))}
-          />
-        ) : undefined}
-        toolbar={<ScheduleToolbar schedule={schedule} />}
-        onRefresh={refresh}
+      <CalendarScreen
+        bar={{
+          title: athlete.name,
+          leading: <HeaderButton symbol label="‹" accessibilityLabel="Go back" onPress={onBack} />,
+          trailing: <HeaderButton label="Template" accessibilityLabel="Plan with a template" onPress={() => setChoosingTemplate(true)} />
+        }}
+        workouts={athleteWorkouts}
+        selectedDate={selectedDate}
+        today={schedule.today}
+        onSelectDate={setSelectedDate}
+        onRefresh={refresh ? async () => { await Promise.all([refresh(), refreshTeam()]); } : undefined}
       >
         <ErrorNotice message={error} />
         {!demoMode && session && !athlete.auth_user_id ? (
@@ -66,43 +83,38 @@ export function CoachSchedule({ athlete, onBack }: Props) {
           </View>
         ) : null}
 
-        {view === "day" ? (
-          <>
-            {workout?.completed_at ? (
-              <View className="mb-3 flex-row items-center justify-between rounded-3xl border border-line bg-surface p-5">
-                <Text className="text-base font-bold text-ink">✓ Run complete</Text>
-                <Text className={workout.actual_miles !== null ? "text-xl font-bold text-ink" : "text-sm text-muted"}>
-                  {workout.actual_miles !== null ? `${formatMiles(workout.actual_miles)} mi` : "Distance not logged"}
-                </Text>
-              </View>
-            ) : null}
-            <WorkoutSummary
-              workout={workout}
-              emptyMessage="This day is open. Plan a run, rest day or cross-training session."
-              action={<PrimaryButton label={planned ? "Edit workout" : "Plan this day"} onPress={() => setEditing(true)} />}
-            />
-          </>
+        {report ? excuseCard : null}
+        {workout?.completed_at ? <CoachRunCard key={workout.id} workout={workout} firstName={firstName} onReply={replyToRun} /> : null}
+        <WorkoutSummary
+          workout={workout}
+          emptyMessage="This day is open. Plan a run, rest day or cross-training session."
+          action={<PrimaryButton label={planned ? "Edit workout" : "Plan this day"} onPress={() => setEditing(true)} />}
+        />
+        {release ? (
+          <Text className="mt-3 text-center text-sm text-muted">
+            {release instanceof Date ? `${firstName} can see this at ${formatMoment(release, now)}` : `Hidden from ${firstName} until you release it`}
+          </Text>
         ) : null}
-        {view === "week" ? (
-          <WeekList
-            schedule={schedule}
-            columns={width >= 1000}
-            emptyLabel="Plan this day"
-            onSelectDate={(date) => { setSelectedDate(date); setEditing(true); }}
-          />
-        ) : null}
-        {view === "month" ? (
-          <MonthView dates={getMonthDates(selectedDate)} workouts={athleteWorkouts} selectedDate={selectedDate} onSelectDate={schedule.openDay} />
-        ) : null}
-      </Screen>
+        <WeekCard schedule={schedule} />
+        {report ? null : excuseCard}
+      </CalendarScreen>
 
       <EditWorkoutModal
         visible={editing}
         dateLabel={fromISODate(selectedDate).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
         workout={workout}
+        settings={settings}
         onClose={() => setEditing(false)}
-        onSave={(activityType, miles, notes) => saveWorkout(athlete.id, selectedDate, activityType, miles, notes)}
+        onSave={(activityType, miles, notes, release) => saveWorkout(athlete.id, selectedDate, activityType, miles, notes, release)}
         onRemove={() => removeWorkout(athlete.id, selectedDate)}
+      />
+      <TemplateChoice
+        visible={choosingTemplate}
+        weekLabel={formatWeekRange(weekDates)}
+        monthLabel={fromISODate(selectedDate).toLocaleDateString(undefined, { month: "long", year: "numeric" })}
+        onClose={() => setChoosingTemplate(false)}
+        onWeek={() => setBuildingWeek(true)}
+        onMonth={() => setBuildingMonth(true)}
       />
       <WeeklyTemplateModal
         visible={buildingWeek}

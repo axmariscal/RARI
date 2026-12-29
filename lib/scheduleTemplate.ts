@@ -1,5 +1,6 @@
 import type { Workout } from "@/types";
 import { addDays, formatMiles } from "@/lib/mileage";
+import { NEW_WORKOUT_FIELDS } from "@/lib/workout";
 
 export type LongRunDay = "saturday" | "sunday";
 export type QualityWorkoutCount = 0 | 1 | 2 | 3 | 4 | 5;
@@ -33,8 +34,7 @@ export function generateRestDayWorkouts(weekStart: string, athleteId: string): W
       activity_type: "rest" as const,
       planned_miles: null,
       notes: "",
-      actual_miles: null,
-      completed_at: null
+      ...NEW_WORKOUT_FIELDS
     };
   });
 }
@@ -179,8 +179,7 @@ export function generateWeeklyTemplate({
       activity_type: "run" as const,
       planned_miles: miles,
       notes,
-      actual_miles: null,
-      completed_at: null
+      ...NEW_WORKOUT_FIELDS
     }] as const;
   }));
 
@@ -193,8 +192,7 @@ export function generateWeeklyTemplate({
       activity_type: "rest" as const,
       planned_miles: null,
       notes: "",
-      actual_miles: null,
-      completed_at: null
+      ...NEW_WORKOUT_FIELDS
     };
   });
 }
