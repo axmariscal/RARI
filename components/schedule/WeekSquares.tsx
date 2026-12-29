@@ -1,59 +1,62 @@
 import { Pressable, Text, View } from "react-native";
+import { getDayMarks, type DayKind } from "@/lib/calendar";
 import { formatMiles, fromISODate } from "@/lib/mileage";
-import { getCompletedMiles, getWorkoutTitle } from "@/lib/workout";
-import type { Workout } from "@/types";
-
-const BAR_MAX = 40;
-const BAR_MIN = 14;
+import { getCompletedMiles } from "@/lib/workout";
+import type { LockedWorkout, Workout } from "@/types";
 
 interface Props {
   dates: string[];
+  today: string;
   workoutByDate: Map<string, Workout>;
-  selectedDate?: string;
+  locked: LockedWorkout[];
+  selectedDate: string;
   onSelectDate: (date: string) => void;
 }
 
-function barMiles(workout?: Workout): number {
-  return workout ? workout.planned_miles ?? getCompletedMiles(workout) : 0;
+/** The calendar's colours: pale while planned, full once the run is done. */
+const COLORS: Record<Exclude<DayKind, "rest">, { planned: string; done: string; doneText: string; missed: string }> = {
+  easy: { planned: "bg-run-easy/25", done: "bg-run-easy", doneText: "text-ink", missed: "border-run-easy" },
+  workout: { planned: "bg-run-workout/20", done: "bg-run-workout", doneText: "text-canvas", missed: "border-run-workout" },
+  long: { planned: "bg-run-long/25", done: "bg-run-long", doneText: "text-black", missed: "border-run-long" },
+  cross: { planned: "bg-cross/25", done: "bg-cross", doneText: "text-ink", missed: "border-cross" },
+  hidden: { planned: "bg-control", done: "bg-control", doneText: "text-muted", missed: "border-line" }
+};
+
+function getText(kind: DayKind, workout?: Workout): string {
+  if (kind === "hidden") return "?";
+  if (kind === "cross") return "XT";
+  return workout ? formatMiles(workout.completed_at ? getCompletedMiles(workout) : workout.planned_miles ?? 0) : "";
 }
 
-// Square-root scale: the longest run never exceeds BAR_MAX, and short days stay
-// readable beside it instead of shrinking to stubs.
-function barHeight(miles: number, longest: number): number {
-  if (miles <= 0) return 4;
-  return Math.max(BAR_MIN, Math.sqrt(miles / longest) * BAR_MAX);
-}
-
-export function WeekBars({ dates, workoutByDate, selectedDate, onSelectDate }: Props) {
-  const longest = Math.max(...dates.map((date) => barMiles(workoutByDate.get(date))), 1);
-
+/** Seven days as squares with their miles. Tap one to see that day. */
+export function WeekSquares({ dates, today, workoutByDate, locked, selectedDate, onSelectDate }: Props) {
+  const marks = getDayMarks(dates.flatMap((date) => workoutByDate.get(date) ?? []), locked.filter((item) => dates.includes(item.date)), today);
   return (
     <View className="flex-row gap-1">
       {dates.map((date) => {
+        const mark = marks.get(date);
         const workout = workoutByDate.get(date);
-        const miles = barMiles(workout);
-        const height = barHeight(miles, longest);
-        const filled = workout && miles > 0 ? Math.min(1, getCompletedMiles(workout) / miles) : 0;
         const selected = date === selectedDate;
+        const done = Boolean(workout?.completed_at);
+        const color = mark && mark.kind !== "rest" ? COLORS[mark.kind] : null;
         const weekday = fromISODate(date).toLocaleDateString(undefined, { weekday: "long" });
-        const label = workout
-          ? `${getWorkoutTitle(workout)}${miles > 0 ? `, ${formatMiles(miles)} miles` : ""}${workout.completed_at ? ", completed" : ""}`
-          : "nothing planned";
         return (
           <Pressable
             key={date}
             accessibilityRole="button"
             accessibilityState={{ selected }}
-            accessibilityLabel={`${weekday}, ${label}`}
+            accessibilityLabel={`${weekday}, ${mark?.label ?? "nothing planned"}`}
             onPress={() => onSelectDate(date)}
-            className={`flex-1 items-center justify-end rounded-2xl pb-2 pt-3 ${selected ? "bg-control" : ""}`}
+            className="flex-1 items-center active:opacity-70"
           >
-            <View className="justify-end" style={{ height: BAR_MAX }}>
-              <View className="w-3 justify-end overflow-hidden rounded-full bg-track" style={{ height }}>
-                <View className="w-3 rounded-full bg-accent" style={{ height: height * filled }} />
+            <Text className={`mb-1.5 text-xs ${selected ? "font-bold text-accent" : "font-medium text-muted"}`}>{weekday.slice(0, 1)}</Text>
+            <View className={`w-full rounded-xl border-2 p-0.5 ${selected ? "border-accent" : "border-transparent"}`}>
+              <View className={`h-9 items-center justify-center rounded-lg ${!color ? "" : mark?.missed ? `border border-dashed ${color.missed}` : done ? color.done : color.planned}`}>
+                {color && mark
+                  ? <Text numberOfLines={1} adjustsFontSizeToFit className={`text-sm font-bold ${done ? color.doneText : mark.kind === "hidden" ? "text-muted" : "text-ink"}`}>{getText(mark.kind, workout)}</Text>
+                  : <View className="h-1 w-1 rounded-full bg-faint" />}
               </View>
             </View>
-            <Text className={`mt-2 text-xs ${selected ? "font-bold text-accent" : "font-medium text-muted"}`}>{weekday.slice(0, 1)}</Text>
           </Pressable>
         );
       })}

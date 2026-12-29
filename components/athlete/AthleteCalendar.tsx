@@ -1,7 +1,6 @@
 import { AthleteDay, type UpdateCompletion } from "@/components/athlete/AthleteDay";
 import type { SaveFeedback } from "@/components/athlete/RunFeedback";
 import { CalendarScreen } from "@/components/calendar/CalendarScreen";
-import { WeekCard } from "@/components/schedule/WeekCard";
 import { useSchedule } from "@/components/schedule/useSchedule";
 import { ErrorNotice } from "@/components/ui/ErrorNotice";
 import type { LockedWorkout, Workout } from "@/types";
@@ -16,10 +15,9 @@ interface Props {
 }
 
 export function AthleteCalendar({ workouts, locked, error, onRefresh, onUpdateCompletion, onSaveFeedback }: Props) {
-  const schedule = useSchedule(workouts, { locked });
-  const { selectedDate, setSelectedDate, today, workout, lockedDay, completed } = schedule;
+  const { selectedDate, setSelectedDate, today, workout, lockedDay, completed, progress, weekTitle } = useSchedule(workouts, { locked });
   return (
-    <CalendarScreen workouts={workouts} locked={locked} selectedDate={selectedDate} today={today} onSelectDate={setSelectedDate} onRefresh={onRefresh}>
+    <CalendarScreen workouts={workouts} locked={locked} selectedDate={selectedDate} today={today} onSelectDate={setSelectedDate} onRefresh={onRefresh} startFolded dayDetail={progress === "Nothing planned" ? undefined : `${progress} ${weekTitle === "This week" ? "this week" : "that week"}`}>
       <ErrorNotice message={error} />
       <AthleteDay
         date={selectedDate}
@@ -32,7 +30,6 @@ export function AthleteCalendar({ workouts, locked, error, onRefresh, onUpdateCo
         onUpdateCompletion={onUpdateCompletion}
         onSaveFeedback={onSaveFeedback}
       />
-      <WeekCard schedule={schedule} />
     </CalendarScreen>
   );
 }

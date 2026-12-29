@@ -14,6 +14,8 @@ const FILL = { position: "absolute", left: 0, right: 0, top: 0, bottom: 0 } as c
 interface Props {
   title: string;
   subtitle?: string;
+  /** A back button, for a page opened from another one. */
+  leading?: ReactNode;
   /** Stays in the top corner while the page scrolls. */
   trailing?: ReactNode;
   /** Extra row below the title, such as a search field. */
@@ -57,7 +59,7 @@ export function PageBar({ title, leading, trailing }: { title: string; leading: 
 }
 
 /** A large title that scrolls away with the page and leaves a small one in its place. */
-export function Screen({ title, subtitle, trailing, toolbar, children, wide = false, onRefresh }: Props) {
+export function Screen({ title, subtitle, leading, trailing, toolbar, children, wide = false, onRefresh }: Props) {
   const refreshControl = usePullToRefresh(onRefresh);
   const column = `mx-auto w-full ${wide ? "max-w-5xl" : "max-w-2xl"}`;
   const scrollY = useSharedValue(0);
@@ -83,6 +85,7 @@ export function Screen({ title, subtitle, trailing, toolbar, children, wide = fa
         >
           <View className="px-5" style={{ paddingBottom: Platform.OS === "web" ? WEB_TAB_BAR_SPACE : 32 }}>
             <View className={column}>
+              {leading ? <View style={{ height: BAR_HEIGHT }} /> : null}
               <View className={`justify-center ${trailing ? "pr-24" : ""}`} style={{ minHeight: BAR_HEIGHT }}>
                 <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit className="text-[32px] font-bold leading-[40px] tracking-tight text-ink">{title}</Text>
               </View>
@@ -103,6 +106,7 @@ export function Screen({ title, subtitle, trailing, toolbar, children, wide = fa
               <Animated.View style={smallTitle} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                 <Text numberOfLines={1} className="text-base font-bold text-ink">{title}</Text>
               </Animated.View>
+              {leading ? <View className="absolute bottom-0 left-0 top-0 justify-center">{leading}</View> : null}
               {trailing ? <View className="absolute bottom-0 right-0 top-0 justify-center">{trailing}</View> : null}
             </View>
           </View>

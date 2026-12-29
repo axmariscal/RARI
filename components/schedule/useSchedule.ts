@@ -47,6 +47,7 @@ export function useSchedule(workouts: Workout[], { initialDate, locked = NO_LOCK
 
   return {
     today,
+    locked,
     selectedDate,
     setSelectedDate,
     workoutByDate,
@@ -57,6 +58,7 @@ export function useSchedule(workouts: Workout[], { initialDate, locked = NO_LOCK
     /** Miles for the week, such as "11 of 31 mi". */
     progress,
     completed,
+    planned,
     longDate: fromISODate(selectedDate).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })
   };
 }

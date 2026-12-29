@@ -11,9 +11,9 @@ export default function CoachTabs() {
           <NativeTabs.Trigger.Label hidden={hideTabLabels}>Home</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf={{ default: "house", selected: "house.fill" }} md="home" />
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="search">
-          <NativeTabs.Trigger.Label hidden={hideTabLabels}>Search</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon sf="magnifyingglass" md="search" />
+        <NativeTabs.Trigger name="athletes">
+          <NativeTabs.Trigger.Label hidden={hideTabLabels}>Athletes</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon sf={{ default: "person.2", selected: "person.2.fill" }} md="group" />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="messages">
           <NativeTabs.Trigger.Label hidden={hideTabLabels}>Messages</NativeTabs.Trigger.Label>

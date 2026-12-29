@@ -74,3 +74,68 @@ export function describeRestDay(milesThisWeek: number): string {
     ? `You’ve earned it: ${formatMiles(milesThisWeek)} miles so far this week. Rest is part of the plan.`
     : "Rest is part of the plan. It’s when the training sinks in.";
 }
+
+export interface WeekMiles {
+  /** The Monday it starts on. */
+  weekStart: string;
+  miles: number;
+}
+
+/** Miles run in each of the last weeks, oldest first. The last one is this week so far. */
+export function getWeeklyMiles(workouts: Workout[], today: string, count: number): WeekMiles[] {
+  const totals = new Map<string, number>();
+  workouts.forEach((workout) => {
+    const miles = getCompletedMiles(workout);
+    if (miles > 0) totals.set(getMonday(workout.date), (totals.get(getMonday(workout.date)) ?? 0) + miles);
+  });
+  const thisWeek = getMonday(today);
+  return Array.from({ length: count }, (_, index) => {
+    const weekStart = addDays(thisWeek, (index - count + 1) * 7);
+    return { weekStart, miles: totals.get(weekStart) ?? 0 };
+  });
+}
+
+export interface Milestones {
+  longestRun: number;
+  biggestWeek: number;
+  runs: number;
+  miles: number;
+}
+
+export function getMilestones(workouts: Workout[]): Milestones {
+  const runs = workouts.filter((workout) => workout.completed_at);
+  const weeks = [...groupByWeek(runs).values()].map((week) => week.reduce((total, workout) => total + getCompletedMiles(workout), 0));
+  return {
+    longestRun: Math.max(0, ...runs.map(getCompletedMiles)),
+    biggestWeek: Math.max(0, ...weeks),
+    runs: runs.length,
+    miles: runs.reduce((total, workout) => total + getCompletedMiles(workout), 0)
+  };
+}
+
+const LONGEST_BUILD = 16;
+
+/** Weeks of training behind and ahead of a race, or null once it has passed. */
+export function getRaceBuild(workouts: Workout[], raceDate: string, today: string): { weeksDone: number; weeksLeft: number } | null {
+  if (raceDate < today) return null;
+  const weeksBetween = (from: string, to: string) => Math.round((Date.parse(getMonday(to)) - Date.parse(getMonday(from))) / (7 * 86_400_000));
+  const firstRun = workouts.filter((workout) => workout.completed_at).map((workout) => workout.date).sort()[0];
+  const weeksLeft = weeksBetween(today, raceDate);
+  // Training from long before the race isn't part of building up to it.
+  const weeksDone = firstRun && firstRun < today ? Math.min(weeksBetween(firstRun, today), Math.max(0, LONGEST_BUILD - weeksLeft)) : 0;
+  return { weeksDone, weeksLeft };
+}
+
+/** Planned miles from tomorrow to the end of the week. Missed runs are left out, so nobody is nudged to make them up. */
+export function getMilesAhead(workouts: Workout[], today: string): number {
+  const sunday = addDays(getMonday(today), 6);
+  return workouts
+    .filter((workout) => workout.date > today && workout.date <= sunday && !workout.completed_at)
+    .reduce((total, workout) => total + (workout.planned_miles ?? 0), 0);
+}
+
+export function getGreeting(name: string | undefined, hour: number, finished: boolean): string {
+  const greeting = finished ? "Nice one" : hour >= 4 && hour < 12 ? "Morning" : hour >= 12 && hour < 17 ? "Afternoon" : "Evening";
+  const first = name?.trim().split(/\s+/)[0];
+  return first ? `${greeting}, ${first}` : greeting;
+}

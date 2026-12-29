@@ -66,10 +66,10 @@ export function getWeekStart(index: number): string {
   return addDays(FIRST_MONDAY, index * 7);
 }
 
-/** The Mondays of six weeks, so every month is the same height and swiping never makes the page jump. */
-export function getMonthWeeks(monthStart: string): string[] {
+/** The Mondays of a month's weeks. Always the same number, so every month is the same height and swiping never makes the page jump. */
+export function getMonthWeeks(monthStart: string, count = 6): string[] {
   const monday = getMonday(monthStart);
-  return Array.from({ length: 6 }, (_, week) => addDays(monday, week * 7));
+  return Array.from({ length: count }, (_, week) => addDays(monday, week * 7));
 }
 
 /** Which row of its month a date is on. */

@@ -1,10 +1,11 @@
 // Preview of the real athlete screens with in-memory sample data, so they can be
 // checked without signing in. Nothing is saved. Development builds only.
-// Add ?screen=calendar to see the calendar, or ?locked=1 to see workouts the coach hasn't shared. The tab bar isn't part of the preview.
+// Add ?screen=calendar or ?screen=progress for those screens, or ?locked=1 to see workouts the coach hasn't shared. The tab bar isn't part of the preview.
 import { useState } from "react";
-import { Redirect, useLocalSearchParams } from "expo-router";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { AthleteCalendar } from "@/components/athlete/AthleteCalendar";
 import { ReportCard } from "@/components/athlete/ReportCard";
+import { AthleteProgress } from "@/components/athlete/AthleteProgress";
 import { AthleteToday } from "@/components/athlete/AthleteToday";
 import { addDays, toISODate } from "@/lib/mileage";
 import { NEW_WORKOUT_FIELDS } from "@/lib/workout";
@@ -70,11 +71,15 @@ export default function AthletePreview() {
   };
 
   if (screen === "calendar") return <AthleteCalendar {...shared} />;
+  const race = { athlete_id: "preview", name: "Boston Marathon", race_date: addDays(today, 42) };
+  if (screen === "progress") return <AthleteProgress {...shared} excusedWeeks={[]} race={race} onAddRace={() => {}} onBack={() => router.replace("/prototype/today")} />;
   return (
     <AthleteToday
       {...shared}
+      name="Maya Chen"
       excusedWeeks={[]}
-      race={{ athlete_id: "preview", name: "Boston Marathon", race_date: addDays(today, 42) }}
+      race={race}
+      onSeeProgress={() => router.push("/prototype/today?screen=progress")}
       footer={<ReportCard onSend={async () => {}} onResolve={async () => {}} />}
     />
   );

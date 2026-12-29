@@ -9,14 +9,13 @@ import { TeamTiles } from "@/components/roster/TeamTiles";
 import { WinsCard } from "@/components/roster/WinsCard";
 import { useRoster, type RosterEntry } from "@/components/roster/useRoster";
 import { ErrorNotice } from "@/components/ui/ErrorNotice";
-import { HeaderButton } from "@/components/ui/HeaderButton";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { useAppData } from "@/lib/AppContext";
-import { formatMiles, toISODate } from "@/lib/mileage";
+import { fromISODate, toISODate } from "@/lib/mileage";
 import { useTeam } from "@/lib/TeamContext";
 
-const ATTENTION_LIMIT = 5;
+const ATTENTION_LIMIT = 3;
 
 export function CoachRoster() {
   const { error, createAthlete, refresh } = useAppData();
@@ -26,8 +25,6 @@ export function CoachRoster() {
 
   const attention = roster.filter((entry) => entry.status.needsAttention);
   const today = toISODate(new Date());
-  const planned = roster.reduce((total, entry) => total + entry.plannedMiles, 0);
-  const completed = roster.reduce((total, entry) => total + entry.completedMiles, 0);
   const openAthlete = (id: string, date?: string) => router.push({ pathname: "/coach/home/athlete/[id]", params: date ? { id, date } : { id } });
   const openEntry = (entry: RosterEntry) => openAthlete(entry.athlete.id, entry.status.date);
 
@@ -35,17 +32,16 @@ export function CoachRoster() {
     <>
       <Screen
         wide
-        title="Athletes"
-        subtitle={roster.length ? `This week · ${formatMiles(completed)} of ${formatMiles(planned)} mi` : undefined}
-        trailing={<HeaderButton symbol label="+" accessibilityLabel="Add athlete" onPress={() => setAddVisible(true)} />}
+        title="Today"
+        subtitle={fromISODate(today).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}
         onRefresh={refresh ? async () => { await Promise.all([refresh(), refreshTeam()]); } : undefined}
       >
         <ErrorNotice message={error ?? teamError} />
         {roster.length ? (
           <>
+            <RosterGroup title="Needs attention" entries={attention} limit={ATTENTION_LIMIT} onSelect={openEntry} />
             <TeamTiles entries={roster} today={today} onOpen={openAthlete} />
             <TeamBoard entries={roster} today={today} onOpen={openAthlete} />
-            <RosterGroup title="Needs attention" entries={attention} limit={ATTENTION_LIMIT} onSelect={openEntry} />
             <ReleaseCard entries={roster} />
             <WinsCard entries={roster} onSelect={(entry) => openAthlete(entry.athlete.id, entry.win?.workout?.date)} />
           </>

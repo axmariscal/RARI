@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { router } from "expo-router";
 import { AthleteToday } from "@/components/athlete/AthleteToday";
 import { ReportCard } from "@/components/athlete/ReportCard";
 import { AthleteAnnouncement } from "@/components/messages/AthleteAnnouncement";
@@ -9,7 +10,7 @@ import { useTeam } from "@/lib/TeamContext";
 const DAY = 86_400_000;
 
 export default function Today() {
-  const { athleteWorkouts, lockedWorkouts, error, refresh, updateWorkoutCompletion, saveRunFeedback } = useAppData();
+  const { athleteProfile, athleteWorkouts, lockedWorkouts, error, refresh, updateWorkoutCompletion, saveRunFeedback } = useAppData();
   const { unconfirmed, confirm, refresh: refreshMessages } = useMessages();
   const { reports, passes, races, error: teamError, refresh: refreshTeam, sendReport, resolveReport } = useTeam();
   const newest = unconfirmed[0];
@@ -25,6 +26,7 @@ export default function Today() {
 
   return (
     <AthleteToday
+      name={athleteProfile?.name}
       workouts={athleteWorkouts}
       locked={lockedWorkouts}
       excusedWeeks={passes.map((pass) => pass.week_start)}
@@ -32,6 +34,7 @@ export default function Today() {
       error={error ?? teamError}
       notice={newest ? <AthleteAnnouncement key={newest.id} announcement={newest} confirmed={false} needsConfirmation onConfirm={confirm} /> : undefined}
       footer={<ReportCard report={reports[0]} onSend={sendReport} onResolve={resolveReport} />}
+      onSeeProgress={() => router.push("/athlete/today/progress")}
       onRefresh={async () => { await Promise.all([refresh?.(), refreshMessages(), refreshTeam()]); }}
       onUpdateCompletion={updateWorkoutCompletion}
       onSaveFeedback={saveRunFeedback}
