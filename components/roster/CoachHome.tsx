@@ -13,9 +13,9 @@ import { ReleaseCard } from "@/components/roster/ReleaseCard";
 import { usePutOff } from "@/components/roster/usePutOff";
 import { useRoster, type RosterEntry } from "@/components/roster/useRoster";
 import { RunFacts } from "@/components/schedule/RunFacts";
+import { CaughtUpMark } from "@/components/ui/CaughtUpMark";
 import { ErrorNotice } from "@/components/ui/ErrorNotice";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
-import { ProgressRing } from "@/components/ui/ProgressRing";
 import { Screen } from "@/components/ui/Screen";
 import { useAppData } from "@/lib/AppContext";
 import { getTodayProgress, listNames } from "@/lib/board";
@@ -38,9 +38,9 @@ interface Choice {
 /** Every card is plum. Only the label of someone who may need care is orange. */
 const tone: CardTone = "plum";
 const CARD_HEIGHT = 376;
-const MAP_HEIGHT = 116;
+const MAP_HEIGHT = 100;
 /** Less than the map itself, because it also uses room that other cards leave empty. */
-const ROOM_FOR_MAP = 80;
+const ROOM_FOR_MAP = 56;
 
 interface CardContent {
   label: string;
@@ -297,6 +297,7 @@ export function CoachHome() {
   return (
     <>
       <Screen
+        logo
         title={title}
         subtitle={roster.length ? hasRun : undefined}
         onRefresh={refresh ? async () => { await Promise.all([refresh(), refreshTeam()]); } : undefined}
@@ -315,7 +316,7 @@ export function CoachHome() {
           </>
         ) : (
           <View className="items-center rounded-[28px] border border-line bg-surface px-6 py-10">
-            <ProgressRing share={progress.total ? progress.done / progress.total : 1} label={progress.total ? `${progress.done}/${progress.total}` : "✓"} />
+            <CaughtUpMark />
             <Text className="mt-4 text-center text-xl font-bold text-ink">Nothing needs you right now</Text>
             <Text className="mt-1 text-center text-base leading-6 text-muted">{progress.waiting.length ? `${listNames(progress.waiting)} still to run.` : "Enjoy your day."}</Text>
           </View>

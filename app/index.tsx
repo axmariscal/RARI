@@ -1,9 +1,9 @@
 import { useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, Image, Platform, Pressable, ScrollView, Text, TextInput, useColorScheme, View } from "react-native";
+import { Image, Platform, Pressable, ScrollView, Text, TextInput, useColorScheme, View } from "react-native";
 import { Redirect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppData } from "@/lib/AppContext";
-import { useTheme } from "@/theme";
+import { OpeningScreen } from "@/components/ui/OpeningScreen";
 import type { AccountRole } from "@/types";
 import { getErrorMessage } from "@/lib/errors";
 
@@ -185,11 +185,10 @@ function AccountSetupScreen({ message }: { message: string }) {
 }
 
 export default function EntryScreen() {
-  const theme = useTheme();
   const { athleteProfile, activeRole, session, loading, error, demoMode } = useAppData();
 
   if (loading) {
-    return <View className="flex-1 items-center justify-center bg-canvas"><ActivityIndicator size="large" color={theme.accent} /></View>;
+    return <OpeningScreen />;
   }
   if (!demoMode && !session) return <AccessScreen />;
   if (activeRole === "athlete") {

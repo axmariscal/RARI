@@ -303,7 +303,7 @@ export function AthleteToday({ name, workouts, locked, excusedWeeks, race, error
 
   return (
     <>
-      <Screen title={getGreeting(name, new Date().getHours(), done)} subtitle={longDate} onRefresh={onRefresh}>
+      <Screen logo title={getGreeting(name, new Date().getHours(), done)} subtitle={longDate} onRefresh={onRefresh}>
         <ErrorNotice message={problem ?? error} />
         <CardStack cards={cards} openKey={openKey} onOpen={open} />
         {footer}

@@ -1,5 +1,5 @@
 import { useState, type ReactElement, type ReactNode } from "react";
-import { Platform, RefreshControl, Text, View, type RefreshControlProps } from "react-native";
+import { Image, Platform, RefreshControl, Text, View, type RefreshControlProps } from "react-native";
 import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/theme";
@@ -8,10 +8,13 @@ import { useTheme } from "@/theme";
 export const WEB_TAB_BAR_SPACE = 104;
 
 const BAR_HEIGHT = 48;
+const LOGO_HEIGHT = 44;
 const BAR = { position: "absolute", left: 0, right: 0, top: 0, height: BAR_HEIGHT } as const;
 const FILL = { position: "absolute", left: 0, right: 0, top: 0, bottom: 0 } as const;
 
 interface Props {
+  /** Shows the small logo above the title. It scrolls away with the page. Home screens only. */
+  logo?: boolean;
   title: string;
   subtitle?: string;
   /** A back button, for a page opened from another one. */
@@ -59,15 +62,17 @@ export function PageBar({ title, leading, trailing }: { title: string; leading: 
 }
 
 /** A large title that scrolls away with the page and leaves a small one in its place. */
-export function Screen({ title, subtitle, leading, trailing, toolbar, children, wide = false, onRefresh }: Props) {
+export function Screen({ logo = false, title, subtitle, leading, trailing, toolbar, children, wide = false, onRefresh }: Props) {
   const refreshControl = usePullToRefresh(onRefresh);
   const column = `mx-auto w-full ${wide ? "max-w-5xl" : "max-w-2xl"}`;
+  // The bar waits until the logo has scrolled out of sight.
+  const offset = logo ? LOGO_HEIGHT : 0;
   const scrollY = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((event) => {
     scrollY.value = event.contentOffset.y;
   });
-  const bar = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [2, 14], [0, 1], "clamp") }));
-  const smallTitle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [30, 44], [0, 1], "clamp") }));
+  const bar = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [offset + 2, offset + 14], [0, 1], "clamp") }));
+  const smallTitle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [offset + 30, offset + 44], [0, 1], "clamp") }));
 
   return (
     <View className="flex-1 bg-canvas">
@@ -86,6 +91,11 @@ export function Screen({ title, subtitle, leading, trailing, toolbar, children, 
           <View className="px-5" style={{ paddingBottom: Platform.OS === "web" ? WEB_TAB_BAR_SPACE : 32 }}>
             <View className={column}>
               {leading ? <View style={{ height: BAR_HEIGHT }} /> : null}
+              {logo ? (
+                <View className="justify-center" style={{ height: LOGO_HEIGHT }}>
+                  <Image accessible accessibilityRole="image" accessibilityLabel="Mari" source={require("../../assets/logo/mari-word.png")} resizeMode="contain" style={{ width: 96, height: 25 }} />
+                </View>
+              ) : null}
               <View className={`justify-center ${trailing ? "pr-24" : ""}`} style={{ minHeight: BAR_HEIGHT }}>
                 <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit className="text-[32px] font-bold leading-[40px] tracking-tight text-ink">{title}</Text>
               </View>

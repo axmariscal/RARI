@@ -18,7 +18,16 @@
         }
       ],
       "expo-font",
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/logo/m-pink.png",
+          "imageWidth": 140,
+          "resizeMode": "contain",
+          "backgroundColor": "#2A1035"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
