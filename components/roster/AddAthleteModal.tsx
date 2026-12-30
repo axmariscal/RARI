@@ -55,14 +55,14 @@ export function AddAthleteModal({ visible, onClose, onSave }: Props) {
             returnKeyType="done"
             placeholder="e.g. Alex Morgan"
             placeholderTextColor={theme.muted}
-            className="h-14 rounded-2xl border border-line-strong bg-panel px-4 text-base text-ink"
+            className="min-h-14 rounded-2xl border border-line-strong bg-panel px-4 text-[16px] text-ink"
           />
           {error ? <Text accessibilityRole="alert" className="mt-2 text-sm text-danger">{error}</Text> : null}
           <View className="mt-6 flex-row gap-3">
-            <Pressable onPress={close} className="h-12 flex-1 items-center justify-center rounded-full border border-line-strong">
+            <Pressable accessibilityRole="button" onPress={close} className="h-12 flex-1 items-center justify-center rounded-full border border-line-strong">
               <Text className="font-semibold text-ink">Cancel</Text>
             </Pressable>
-            <Pressable disabled={saving} onPress={() => void save()} className="h-12 flex-1 items-center justify-center rounded-full bg-primary">
+            <Pressable accessibilityRole="button" disabled={saving} onPress={() => void save()} className="h-12 flex-1 items-center justify-center rounded-full bg-primary">
               <Text className="font-semibold text-white">{saving ? "Adding…" : "Add athlete"}</Text>
             </Pressable>
           </View>

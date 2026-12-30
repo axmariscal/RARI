@@ -17,9 +17,9 @@ export function GeneratorStepHeader({ currentStep }: { currentStep: GeneratorSte
             <View key={label} className="flex-1 flex-row items-center">
               <View className="flex-row items-center gap-2">
                 <View className={`h-7 w-7 items-center justify-center rounded-full ${current || completed ? "bg-primary" : "bg-control"}`}>
-                  <Text className={`text-xs font-bold ${current || completed ? "text-white" : "text-muted"}`}>{completed ? "✓" : step}</Text>
+                  <Text maxFontSizeMultiplier={1.3} className={`text-xs font-bold ${current || completed ? "text-white" : "text-muted"}`}>{completed ? "✓" : step}</Text>
                 </View>
-                <Text className={`text-xs font-semibold ${current ? "text-accent" : "text-muted"}`}>{label}</Text>
+                <Text maxFontSizeMultiplier={1.3} className={`text-xs font-semibold ${current ? "text-accent" : "text-muted"}`}>{label}</Text>
               </View>
               {index < steps.length - 1 ? <View className="mx-2 h-px flex-1 bg-track" /> : null}
             </View>

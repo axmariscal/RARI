@@ -56,7 +56,7 @@ export function AthleteAvatar({ athlete, className, textClassName = "text-lg" }:
     <Image source={{ uri: imageUri }} className={`rounded-full ${className}`} accessibilityLabel={`${athlete.name}'s profile photo`} />
   ) : (
     <View className={`items-center justify-center rounded-full ${avatarColors[colorIndex]} ${className}`}>
-      <Text className={`font-bold text-ink ${textClassName}`}>{initials}</Text>
+      <Text maxFontSizeMultiplier={1.3} className={`font-bold text-ink ${textClassName}`}>{initials}</Text>
     </View>
   );
 }

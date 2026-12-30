@@ -67,7 +67,7 @@ export function QuickRepliesModal({ visible, replies, onClose, onSave }: Props) 
                   placeholder={DEFAULT_REPLIES[mood][index]}
                   placeholderTextColor={theme.muted}
                   accessibilityLabel={`${MOOD_LABELS[mood].title}, ${direction}`}
-                  className="h-12 min-w-0 flex-1 pr-4 text-base text-ink"
+                  className="min-h-12 min-w-0 flex-1 pr-4 text-[16px] text-ink"
                 />
               </View>
             ))}

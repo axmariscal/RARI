@@ -62,7 +62,7 @@ export function GoalRaceCard({ race, onSave }: Props) {
       <BottomSheet visible={open} onClose={() => setOpen(false)} closeLabel="Close">
         <ScrollView keyboardShouldPersistTaps="handled" className="grow-0 rounded-t-[32px]" contentContainerClassName="px-6 pb-10 pt-6 md:px-8">
           <Text accessibilityRole="header" className="mb-5 text-2xl font-bold text-ink">Goal race</Text>
-          <TextInput value={name} onChangeText={setName} maxLength={80} placeholder="e.g. Boston Marathon" placeholderTextColor={theme.muted} accessibilityLabel="Race name" className="mb-4 h-14 rounded-2xl border border-line-strong bg-panel px-4 text-base text-ink" />
+          <TextInput value={name} onChangeText={setName} maxLength={80} placeholder="e.g. Boston Marathon" placeholderTextColor={theme.muted} accessibilityLabel="Race name" className="mb-4 min-h-14 rounded-2xl border border-line-strong bg-panel px-4 text-[16px] text-ink" />
           <DateGrid value={date} onChange={setDate} />
           {error ? <Text accessibilityRole="alert" className="mt-3 text-sm text-danger">{error}</Text> : null}
           <View className="mt-6 flex-row gap-3">

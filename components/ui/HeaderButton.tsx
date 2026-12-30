@@ -19,7 +19,7 @@ export function HeaderButton({ label, accessibilityLabel, symbol = false, onPres
         onPress={onPress}
         className={`h-11 min-w-11 items-center justify-center ${symbol ? "" : "px-4"}`}
       >
-        <Text className={symbol ? "text-2xl text-accent" : "text-sm font-semibold text-accent"}>{label}</Text>
+        <Text numberOfLines={1} maxFontSizeMultiplier={symbol ? 1.1 : 1.2} className={symbol ? "text-2xl text-accent" : "text-sm font-semibold text-accent"}>{label}</Text>
       </Pressable>
     </GlassSurface>
   );

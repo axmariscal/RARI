@@ -4,7 +4,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { GeneratorStepHeader, type GeneratorStep } from "@/components/workout/GeneratorStepHeader";
 import { RestDayPicker } from "@/components/workout/RestDayPicker";
 import { WorkoutDayPicker, type DoubleThresholdMode } from "@/components/workout/WorkoutDayPicker";
-import { generateRestDayWorkouts, generateWeeklyTemplate, getWeeklyMileageTiers, type LongRunDay, type QualityWorkoutCount, type WorkoutCountMode } from "@/lib/scheduleTemplate";
+import { DEFAULT_LONG_RUN_DAY, DEFAULT_WORKOUT_DAYS, generateRestDayWorkouts, generateWeeklyTemplate, getWeeklyMileageTiers, type LongRunDay, type QualityWorkoutCount, type WorkoutCountMode } from "@/lib/scheduleTemplate";
 import { formatMiles, fromISODate } from "@/lib/mileage";
 import { getActivityLabel } from "@/lib/workout";
 import type { Workout } from "@/types";
@@ -25,12 +25,12 @@ export function WeeklyTemplateModal({ visible, athleteId, weekStart, onClose, on
   const [qualityWorkouts, setQualityWorkouts] = useState<QualityWorkoutCount>(2);
   const [workoutCountMode, setWorkoutCountMode] = useState<WorkoutCountMode>("preset");
   const [customWorkoutCount, setCustomWorkoutCount] = useState("2");
-  const [workoutDays, setWorkoutDays] = useState([0, 3]);
+  const [workoutDays, setWorkoutDays] = useState(DEFAULT_WORKOUT_DAYS);
   const [doubleThresholdMode, setDoubleThresholdMode] = useState<DoubleThresholdMode>("none");
   const [doubleThresholdDays, setDoubleThresholdDays] = useState<number[]>([]);
   const [restDaysEnabled, setRestDaysEnabled] = useState(false);
   const [restDays, setRestDays] = useState<number[]>([]);
-  const [longRunDay, setLongRunDay] = useState<LongRunDay>("sunday");
+  const [longRunDay, setLongRunDay] = useState<LongRunDay>(DEFAULT_LONG_RUN_DAY);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState<GeneratorStep>(1);
@@ -244,16 +244,17 @@ export function WeeklyTemplateModal({ visible, athleteId, weekStart, onClose, on
           {error || (step > 1 ? plan.error : null) ? <Text accessibilityRole="alert" className="mb-3 text-sm text-danger">{error ?? plan.error}</Text> : null}
           <View className="flex-row gap-3">
             {step === 1 ? (
-              <Pressable disabled={saving} onPress={onClose} className="h-12 flex-1 items-center justify-center rounded-full border border-line-strong">
+              <Pressable accessibilityRole="button" disabled={saving} onPress={onClose} className="h-12 flex-1 items-center justify-center rounded-full border border-line-strong">
                 <Text className="font-semibold text-ink">Cancel</Text>
               </Pressable>
             ) : (
-              <Pressable disabled={saving} onPress={() => { setError(null); setStep((current) => current === 3 ? 2 : 1); }} className="h-12 flex-1 items-center justify-center rounded-full border border-line-strong">
+              <Pressable accessibilityRole="button" disabled={saving} onPress={() => { setError(null); setStep((current) => current === 3 ? 2 : 1); }} className="h-12 flex-1 items-center justify-center rounded-full border border-line-strong">
                 <Text className="font-semibold text-ink">Back</Text>
               </Pressable>
             )}
             {step < 3 ? (
               <Pressable
+                accessibilityRole="button"
                 disabled={saving || (step === 2 && Boolean(plan.error))}
                 accessibilityState={{ disabled: saving || (step === 2 && Boolean(plan.error)) }}
                 onPress={() => {
@@ -266,7 +267,7 @@ export function WeeklyTemplateModal({ visible, athleteId, weekStart, onClose, on
                 <Text className="font-semibold text-white">Continue</Text>
               </Pressable>
             ) : (
-              <Pressable disabled={saving} onPress={() => void apply()} className="h-12 flex-1 items-center justify-center rounded-full bg-primary">
+              <Pressable accessibilityRole="button" disabled={saving} onPress={() => void apply()} className="h-12 flex-1 items-center justify-center rounded-full bg-primary">
                 <Text className="font-semibold text-white">{saving ? "Applying…" : "Replace this week"}</Text>
               </Pressable>
             )}

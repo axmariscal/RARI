@@ -7,8 +7,12 @@ import { WorkoutDayPicker, type DoubleThresholdMode } from "@/components/workout
 import { addDays, formatMiles, fromISODate, getMonday, getMonthDates, getWeekDates } from "@/lib/mileage";
 import { getActivityLabel } from "@/lib/workout";
 import {
+  DEFAULT_LONG_RUN_DAY,
+  DEFAULT_WORKOUT_DAYS,
   generateWeeklyTemplate,
   generateRestDayWorkouts,
+  getBuildSteps,
+  getSteadyTargets,
   getWeeklyMileageTiers,
   type LongRunDay,
   type QualityWorkoutCount,
@@ -19,8 +23,8 @@ import { getErrorMessage } from "@/lib/errors";
 
 type DateRangeMode = "four_weeks" | "calendar_month";
 type MileageMode = "build" | "steady";
-type BuildIncrease = "5" | "10" | "custom";
-type SteadyVariation = 0 | 5 | 10;
+type BuildPace = "gentle" | "faster" | "custom";
+type SteadyVariation = "none" | "gentle" | "faster";
 
 interface Props {
   visible: boolean;
@@ -36,24 +40,27 @@ export function MonthlyTemplateModal({ visible, athleteId, selectedDate, onClose
   const [dateRangeMode, setDateRangeMode] = useState<DateRangeMode>("four_weeks");
   const [mileageMode, setMileageMode] = useState<MileageMode>("build");
   const [weeklyMiles, setWeeklyMiles] = useState(30);
-  const [buildIncrease, setBuildIncrease] = useState<BuildIncrease>("5");
-  const [customIncrease, setCustomIncrease] = useState("5");
-  const [steadyVariation, setSteadyVariation] = useState<SteadyVariation>(5);
+  const [buildPace, setBuildPace] = useState<BuildPace>("gentle");
+  const [customIncrease, setCustomIncrease] = useState("2");
+  const [steadyVariation, setSteadyVariation] = useState<SteadyVariation>("gentle");
   const [qualityWorkouts, setQualityWorkouts] = useState<QualityWorkoutCount>(2);
   const [workoutCountMode, setWorkoutCountMode] = useState<WorkoutCountMode>("preset");
   const [customWorkoutCount, setCustomWorkoutCount] = useState("2");
-  const [workoutDays, setWorkoutDays] = useState([0, 3]);
+  const [workoutDays, setWorkoutDays] = useState(DEFAULT_WORKOUT_DAYS);
   const [doubleThresholdMode, setDoubleThresholdMode] = useState<DoubleThresholdMode>("none");
   const [doubleThresholdDays, setDoubleThresholdDays] = useState<number[]>([]);
   const [restDaysEnabled, setRestDaysEnabled] = useState(false);
   const [restDays, setRestDays] = useState<number[]>([]);
   const [startWorkoutWeek, setStartWorkoutWeek] = useState(1);
-  const [longRunDay, setLongRunDay] = useState<LongRunDay>("sunday");
+  const [longRunDay, setLongRunDay] = useState<LongRunDay>(DEFAULT_LONG_RUN_DAY);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState<GeneratorStep>(1);
   const [expandedWeeks, setExpandedWeeks] = useState<number[]>([]);
   const restDaysPerWeek = restDaysEnabled ? restDays.length : 1;
+  const buildSteps = getBuildSteps(weeklyMiles);
+  const variation = steadyVariation === "none" ? 0 : buildSteps[steadyVariation];
+  const increase = buildPace === "custom" ? Number(customIncrease) : buildSteps[buildPace];
 
   const range = useMemo(() => {
     if (dateRangeMode === "four_weeks") {
@@ -78,20 +85,13 @@ export function MonthlyTemplateModal({ visible, athleteId, selectedDate, onClose
 
   const mileagePlan = useMemo(() => {
     if (restDaysPerWeek === 7) return { error: null, targets: Array.from({ length: range.weeks }, () => 0) };
-    let increase = 0;
-    if (mileageMode === "build") {
-      increase = buildIncrease === "custom" ? Number(customIncrease) : Number(buildIncrease);
-      if (!Number.isInteger(increase) || increase < 1) return { error: "Enter a whole-mile weekly increase of at least 1.", targets: [] };
+    if (mileageMode === "build" && (!Number.isInteger(increase) || increase < 1)) {
+      return { error: "Enter a whole-mile weekly increase of at least 1.", targets: [] };
     }
 
-    const variation = steadyVariation;
-    const targets = Array.from({ length: range.weeks }, (_, index) => {
-      if (mileageMode === "build") return weeklyMiles + increase * index;
-      const weekPosition = index % 4;
-      if (weekPosition === 1) return weeklyMiles + variation;
-      if (weekPosition === 2) return weeklyMiles - variation;
-      return weeklyMiles;
-    });
+    const targets = mileageMode === "build"
+      ? Array.from({ length: range.weeks }, (_, index) => weeklyMiles + increase * index)
+      : getSteadyTargets(weeklyMiles, variation, range.weeks);
     if (targets.some((target) => target < 10 || target > 120)) {
       return {
         error: "Adjust the starting mileage or weekly change so every week stays between 10 and 120 miles.",
@@ -99,7 +99,7 @@ export function MonthlyTemplateModal({ visible, athleteId, selectedDate, onClose
       };
     }
     return { error: null, targets };
-  }, [range.weeks, mileageMode, weeklyMiles, buildIncrease, customIncrease, steadyVariation, restDaysPerWeek]);
+  }, [range.weeks, mileageMode, weeklyMiles, increase, variation, restDaysPerWeek]);
 
   const plan = useMemo(() => {
     if (mileagePlan.error) return { error: mileagePlan.error, targets: mileagePlan.targets, workouts: [] };
@@ -191,7 +191,7 @@ export function MonthlyTemplateModal({ visible, athleteId, selectedDate, onClose
               <Text className="text-xs font-medium text-muted">
                 {restDaysPerWeek === 7
                   ? "Full rest weeks · 0 miles"
-                  : `${dateRangeMode === "four_weeks" ? "Four weeks" : "Calendar month"} · ${mileageMode === "build" ? `Build +${buildIncrease === "custom" ? customIncrease : buildIncrease} mi/week` : `Hold ±${steadyVariation} mi`} · ${qualityWorkouts} workouts · ${restDaysEnabled ? `${restDays.length} selected rest ${restDays.length === 1 ? "day" : "days"}` : "Automatic rest days"}`}
+                  : `${dateRangeMode === "four_weeks" ? "Four weeks" : "Calendar month"} · ${mileageMode === "build" ? `Build +${increase} mi/week` : variation ? `Hold ±${variation} mi` : "Hold steady"} · ${qualityWorkouts} workouts · ${restDaysEnabled ? `${restDays.length} selected rest ${restDays.length === 1 ? "day" : "days"}` : "Automatic rest days"}`}
               </Text>
             </View>
           ) : null}
@@ -270,31 +270,33 @@ export function MonthlyTemplateModal({ visible, athleteId, selectedDate, onClose
 
           {mileageMode === "build" ? (
             <>
-              <Text className="mb-3 mt-5 text-sm font-semibold text-ink">Build mileage by each week</Text>
+              <Text className="mb-3 mt-5 text-sm font-semibold text-ink">How fast to build</Text>
               <View className="flex-row gap-2">
-                {(["5", "10", "custom"] as const).map((increase) => {
-                  const selected = buildIncrease === increase;
+                {(["gentle", "faster", "custom"] as const).map((pace) => {
+                  const selected = buildPace === pace;
                   return (
                     <Pressable
-                      key={increase}
+                      key={pace}
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
-                      onPress={() => setBuildIncrease(increase)}
+                      onPress={() => setBuildPace(pace)}
                       className={`flex-1 items-center rounded-2xl border px-3 py-3 ${selected ? "border-accent bg-accent-soft" : "border-line-strong bg-surface"}`}
                     >
-                      <Text className={`text-sm font-semibold ${selected ? "text-accent" : "text-ink"}`}>{increase === "custom" ? "Custom" : `+${increase} mi`}</Text>
+                      <Text className={`text-sm font-semibold ${selected ? "text-accent" : "text-ink"}`}>{{ gentle: "Gentle", faster: "Faster", custom: "Custom" }[pace]}</Text>
+                      <Text className={`mt-0.5 text-sm ${selected ? "text-accent" : "text-muted"}`}>{pace === "custom" ? "You choose" : `+${buildSteps[pace]} mi`}</Text>
                     </Pressable>
                   );
                 })}
               </View>
-              {buildIncrease === "custom" ? (
+              <Text className="mt-2 text-xs leading-5 text-muted">Added each week. Lower mileage builds more slowly.</Text>
+              {buildPace === "custom" ? (
                 <View className="mt-3 flex-row items-center rounded-2xl border border-line-strong bg-panel px-4">
                   <TextInput
                     value={customIncrease}
                     onChangeText={setCustomIncrease}
                     keyboardType="number-pad"
                     placeholder="Miles added each week"
-                    className="h-12 flex-1 text-base text-ink"
+                    className="min-h-12 flex-1 text-[16px] text-ink"
                     accessibilityLabel="Custom weekly mileage increase"
                   />
                   <Text className="font-semibold text-muted">mi/week</Text>
@@ -305,25 +307,25 @@ export function MonthlyTemplateModal({ visible, athleteId, selectedDate, onClose
             <>
               <Text className="mb-3 mt-5 text-sm font-semibold text-ink">Weekly mileage variation</Text>
               <View className="flex-row gap-2">
-                {([0, 5, 10] as const).map((variation) => {
-                  const selected = steadyVariation === variation;
+                {(["none", "gentle", "faster"] as const).map((option) => {
+                  const selected = steadyVariation === option;
                   return (
                     <Pressable
-                      key={variation}
+                      key={option}
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
-                      onPress={() => setSteadyVariation(variation)}
+                      onPress={() => setSteadyVariation(option)}
                       className={`flex-1 items-center rounded-2xl border px-3 py-3 ${selected ? "border-accent bg-accent-soft" : "border-line-strong bg-surface"}`}
                     >
-                      <Text className={`text-sm font-semibold ${selected ? "text-accent" : "text-ink"}`}>{variation === 0 ? "0 mi" : `±${variation} mi`}</Text>
+                      <Text className={`text-sm font-semibold ${selected ? "text-accent" : "text-ink"}`}>{option === "none" ? "Same" : `±${buildSteps[option]} mi`}</Text>
                     </Pressable>
                   );
                 })}
               </View>
               <Text className="mt-2 text-xs leading-5 text-muted">
-                {steadyVariation === 0
+                {variation === 0
                   ? "Each week stays at the selected mileage target."
-                  : "Weeks alternate around the target while staying within the selected range."}
+                  : "Weeks go a little over, then a little under. Lower mileage changes less."}
               </Text>
             </>
           )}
@@ -494,16 +496,17 @@ export function MonthlyTemplateModal({ visible, athleteId, selectedDate, onClose
           ) : null}
           <View className="flex-row gap-3">
             {step === 1 ? (
-              <Pressable disabled={saving} onPress={onClose} className="h-12 flex-1 items-center justify-center rounded-full border border-line-strong">
+              <Pressable accessibilityRole="button" disabled={saving} onPress={onClose} className="h-12 flex-1 items-center justify-center rounded-full border border-line-strong">
                 <Text className="font-semibold text-ink">Cancel</Text>
               </Pressable>
             ) : (
-              <Pressable disabled={saving} onPress={() => { setError(null); setStep((current) => current === 3 ? 2 : 1); }} className="h-12 flex-1 items-center justify-center rounded-full border border-line-strong">
+              <Pressable accessibilityRole="button" disabled={saving} onPress={() => { setError(null); setStep((current) => current === 3 ? 2 : 1); }} className="h-12 flex-1 items-center justify-center rounded-full border border-line-strong">
                 <Text className="font-semibold text-ink">Back</Text>
               </Pressable>
             )}
             {step < 3 ? (
               <Pressable
+                accessibilityRole="button"
                 disabled={saving || Boolean(step === 1 ? mileagePlan.error : plan.error)}
                 accessibilityState={{ disabled: saving || Boolean(step === 1 ? mileagePlan.error : plan.error) }}
                 onPress={() => {
@@ -517,7 +520,7 @@ export function MonthlyTemplateModal({ visible, athleteId, selectedDate, onClose
                 <Text className="font-semibold text-white">Continue</Text>
               </Pressable>
             ) : (
-              <Pressable disabled={saving} onPress={() => void apply()} className="h-12 flex-1 items-center justify-center rounded-full bg-primary">
+              <Pressable accessibilityRole="button" disabled={saving} onPress={() => void apply()} className="h-12 flex-1 items-center justify-center rounded-full bg-primary">
                 <Text className="font-semibold text-white">{saving ? "Applying…" : "Replace schedule"}</Text>
               </Pressable>
             )}

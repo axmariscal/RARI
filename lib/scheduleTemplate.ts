@@ -18,6 +18,24 @@ export interface WorkoutTemplateOptions {
   athleteId: string;
 }
 
+/** Monday and Thursday workouts with a Saturday long run, which leaves Sunday easy or off. Days count from Monday. */
+export const DEFAULT_WORKOUT_DAYS = [0, 3];
+export const DEFAULT_LONG_RUN_DAY: LongRunDay = "saturday";
+
+/** Miles to change by each week. Lower mileage changes more slowly, because the same few miles are a bigger jump. */
+export function getBuildSteps(weeklyMiles: number): { gentle: number; faster: number } {
+  const gentle = weeklyMiles < 30 ? 1 : weeklyMiles < 50 ? 2 : weeklyMiles < 70 ? 3 : 4;
+  return { gentle, faster: gentle * 2 };
+}
+
+/** A steady month: on target, a little over, a little under, then on target again. */
+export function getSteadyTargets(weeklyMiles: number, variation: number, weeks: number): number[] {
+  return Array.from({ length: weeks }, (_, index) => {
+    const change = [0, variation, -variation, 0][index % 4];
+    return Math.min(120, Math.max(10, weeklyMiles + change));
+  });
+}
+
 const WEEKLY_MILEAGE_TIERS = Array.from({ length: 23 }, (_, index) => 10 + index * 5);
 
 export function getWeeklyMileageTiers(): number[] {

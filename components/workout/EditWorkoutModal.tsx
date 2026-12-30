@@ -164,7 +164,7 @@ export function EditWorkoutModal({ visible, dateLabel, workout, settings, onClos
                   onChangeText={setMiles}
                   keyboardType="decimal-pad"
                   placeholder="Enter miles"
-                  className="h-14 flex-1 text-lg text-ink"
+                  className="min-h-14 flex-1 text-[18px] text-ink"
                   accessibilityLabel="Planned miles"
                 />
                 <Text className="font-semibold text-muted">mi</Text>
@@ -212,10 +212,10 @@ export function EditWorkoutModal({ visible, dateLabel, workout, settings, onClos
                 Remove this activity from the plan?{isCompletedRun ? " The completed-run history and actual mileage will be kept." : ""}
               </Text>
               <View className="mt-3 flex-row gap-2">
-                <Pressable disabled={saving} onPress={() => setConfirmRemove(false)} className="h-10 flex-1 items-center justify-center rounded-full border border-line-strong bg-surface">
+                <Pressable accessibilityRole="button" disabled={saving} onPress={() => setConfirmRemove(false)} className="h-10 flex-1 items-center justify-center rounded-full border border-line-strong bg-surface">
                   <Text className="text-sm font-semibold text-ink">Keep it</Text>
                 </Pressable>
-                <Pressable disabled={saving} onPress={() => void remove()} className="h-10 flex-1 items-center justify-center rounded-full bg-danger-fill">
+                <Pressable accessibilityRole="button" disabled={saving} onPress={() => void remove()} className="h-10 flex-1 items-center justify-center rounded-full bg-danger-fill">
                   <Text className="text-sm font-semibold text-white">{saving ? "Removing…" : "Remove from plan"}</Text>
                 </Pressable>
               </View>
@@ -224,15 +224,15 @@ export function EditWorkoutModal({ visible, dateLabel, workout, settings, onClos
 
           {error ? <Text accessibilityRole="alert" className="mt-2 text-sm text-danger">{error}</Text> : null}
           <View className="mt-6 flex-row gap-3">
-            <Pressable disabled={saving} onPress={onClose} className="h-12 flex-1 items-center justify-center rounded-full border border-line-strong">
+            <Pressable accessibilityRole="button" disabled={saving} onPress={onClose} className="h-12 flex-1 items-center justify-center rounded-full border border-line-strong">
               <Text className="font-semibold text-ink">Cancel</Text>
             </Pressable>
-            <Pressable disabled={saving || confirmRemove} onPress={() => void save()} className={`h-12 flex-1 items-center justify-center rounded-full ${saving || confirmRemove ? "bg-disabled" : "bg-primary"}`}>
+            <Pressable accessibilityRole="button" disabled={saving || confirmRemove} onPress={() => void save()} className={`h-12 flex-1 items-center justify-center rounded-full ${saving || confirmRemove ? "bg-disabled" : "bg-primary"}`}>
               <Text className="font-semibold text-white">{saving ? "Saving…" : "Save activity"}</Text>
             </Pressable>
           </View>
           {hasPlan && !confirmRemove ? (
-            <Pressable disabled={saving} onPress={() => setConfirmRemove(true)} className="mt-4 items-center py-2">
+            <Pressable accessibilityRole="button" disabled={saving} onPress={() => setConfirmRemove(true)} className="mt-4 items-center py-2">
               <Text className="text-sm font-semibold text-danger">Remove from plan</Text>
             </Pressable>
           ) : null}

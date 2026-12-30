@@ -110,12 +110,14 @@ export function RestDayPicker({
               </Text>
               <View className="mt-3 flex-row gap-2">
                 <Pressable
+                  accessibilityRole="button"
                   onPress={() => setPendingDays(null)}
                   className="h-10 flex-1 items-center justify-center rounded-full border border-line-strong bg-surface"
                 >
                   <Text className="text-sm font-semibold text-ink">Cancel</Text>
                 </Pressable>
                 <Pressable
+                  accessibilityRole="button"
                   onPress={() => {
                     onSelectedDaysChange(pendingDays);
                     setConfirmedMoreThanTwo(true);

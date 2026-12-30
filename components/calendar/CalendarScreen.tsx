@@ -169,7 +169,7 @@ export function CalendarScreen({ bar, workouts, locked = NO_LOCKED, selectedDate
               <View onLayout={(event) => setWidth(Math.floor(event.nativeEvent.layout.width))}>
                 <View className="flex-row items-center pl-2" style={{ height: TITLE_HEIGHT }}>
                   <Pressable accessibilityRole="button" accessibilityLabel={`${title}. ${folded ? "Show the whole month" : "Show one week"}`} onPress={toggleFold} className="h-11 flex-1 justify-center">
-                    <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit className="text-[26px] font-bold tracking-tight text-ink">{title}</Text>
+                    <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.4} adjustsFontSizeToFit className="text-[26px] font-bold tracking-tight text-ink">{title}</Text>
                   </Pressable>
                   {selectedDate !== today ? (
                     <Pressable accessibilityRole="button" accessibilityLabel="Go to today" onPress={() => onSelectDate(today)} className="h-11 justify-center px-3">
@@ -177,14 +177,14 @@ export function CalendarScreen({ bar, workouts, locked = NO_LOCKED, selectedDate
                     </Pressable>
                   ) : null}
                   <Pressable accessibilityRole="button" accessibilityLabel={`Previous ${unit}`} onPress={() => step(-1)} className="h-11 w-11 items-center justify-center">
-                    <Text className="text-2xl text-accent">‹</Text>
+                    <Text maxFontSizeMultiplier={1.1} className="text-2xl text-accent">‹</Text>
                   </Pressable>
                   <Pressable accessibilityRole="button" accessibilityLabel={`Next ${unit}`} onPress={() => step(1)} className="h-11 w-11 items-center justify-center">
-                    <Text className="text-2xl text-accent">›</Text>
+                    <Text maxFontSizeMultiplier={1.1} className="text-2xl text-accent">›</Text>
                   </Pressable>
                 </View>
                 <View className="flex-row" style={{ height: WEEKDAYS_HEIGHT }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-                  {WEEKDAYS.map((day, index) => <Text key={index} className="flex-1 text-center text-xs font-semibold text-muted">{day}</Text>)}
+                  {WEEKDAYS.map((day, index) => <Text key={index} maxFontSizeMultiplier={1.4} className="flex-1 text-center text-xs font-semibold text-muted">{day}</Text>)}
                 </View>
               </View>
               {width > 0 ? (

@@ -39,7 +39,7 @@ export const WeekRow = memo(function WeekRow({ weekStart, marks, selectedDate, t
         const day = (
           <>
             <View className={`h-8 w-8 items-center justify-center rounded-full ${selected ? "bg-primary" : ""}`}>
-              <Text className={`text-base ${selected ? "font-bold text-white" : date === today ? "font-bold text-accent" : "text-ink"}`}>{Number(date.slice(8))}</Text>
+              <Text maxFontSizeMultiplier={1.4} className={`text-base ${selected ? "font-bold text-white" : date === today ? "font-bold text-accent" : "text-ink"}`}>{Number(date.slice(8))}</Text>
             </View>
             <View className="mt-px h-[11px] justify-center">{mark ? <DayDot mark={mark} /> : null}</View>
           </>

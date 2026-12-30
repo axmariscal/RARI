@@ -18,7 +18,7 @@ interface Props {
   onDelete: (id: string) => Promise<void>;
 }
 
-const inputClass = "rounded-2xl border border-line-strong bg-panel px-4 text-base text-ink";
+const inputClass = "rounded-2xl border border-line-strong bg-panel px-4 text-[16px] text-ink";
 
 function describeReach(reachable: number, total: number): string {
   if (total === 0) return "Add athletes to your roster to reach them here.";
@@ -131,7 +131,7 @@ export function ComposeModal({ visible, announcement, athleteCount, reachableCou
             </View>
 
             <Text className="mb-2 mt-5 text-sm font-semibold text-ink">Title</Text>
-            <TextInput value={title} onChangeText={setTitle} maxLength={120} placeholder="e.g. Practice moved to Riverside Park" placeholderTextColor={theme.muted} accessibilityLabel="Title" className={`h-14 ${inputClass}`} />
+            <TextInput value={title} onChangeText={setTitle} maxLength={120} placeholder="e.g. Practice moved to Riverside Park" placeholderTextColor={theme.muted} accessibilityLabel="Title" className={`min-h-14 ${inputClass}`} />
             <Text className="mb-2 mt-5 text-sm font-semibold text-ink">Message (optional)</Text>
             <TextInput value={body} onChangeText={setBody} maxLength={2000} multiline textAlignVertical="top" placeholder="e.g. What to bring, where to park, who to call" placeholderTextColor={theme.muted} accessibilityLabel="Message" className={`min-h-[96px] py-3 leading-6 ${inputClass}`} />
 
@@ -143,7 +143,7 @@ export function ComposeModal({ visible, announcement, athleteCount, reachableCou
               <View className="mt-2 gap-3">
                 <DateGrid value={date} onChange={setDate} />
                 <View className="flex-row gap-2">
-                  <TextInput value={clock} onChangeText={setClock} maxLength={5} keyboardType="numbers-and-punctuation" placeholder="Time, e.g. 7:30" placeholderTextColor={theme.muted} accessibilityLabel="Time" className={`h-14 flex-1 ${inputClass}`} />
+                  <TextInput value={clock} onChangeText={setClock} maxLength={5} keyboardType="numbers-and-punctuation" placeholder="Time, e.g. 7:30" placeholderTextColor={theme.muted} accessibilityLabel="Time" className={`min-h-14 flex-1 ${inputClass}`} />
                   {(["AM", "PM"] as const).map((item) => {
                     const selected = item === period;
                     return (
@@ -153,7 +153,7 @@ export function ComposeModal({ visible, announcement, athleteCount, reachableCou
                     );
                   })}
                 </View>
-                <TextInput value={location} onChangeText={setLocation} maxLength={200} placeholder="Place" placeholderTextColor={theme.muted} accessibilityLabel="Place" className={`h-14 ${inputClass}`} />
+                <TextInput value={location} onChangeText={setLocation} maxLength={200} placeholder="Place" placeholderTextColor={theme.muted} accessibilityLabel="Place" className={`min-h-14 ${inputClass}`} />
                 {date ? <Text className="text-sm font-semibold text-muted">{formatEvent({ event_date: date, event_time: parseClock(clock, period), location: location.trim() })}</Text> : null}
               </View>
             ) : null}

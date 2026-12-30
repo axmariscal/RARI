@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { LayoutAnimation, Platform, Pressable, Text, TextInput, UIManager, View } from "react-native";
-import type { QualityWorkoutCount, WorkoutCountMode } from "@/lib/scheduleTemplate";
+import { DEFAULT_WORKOUT_DAYS, type QualityWorkoutCount, type WorkoutCountMode } from "@/lib/scheduleTemplate";
 
 export type DoubleThresholdMode = "none" | "single" | "double";
 
@@ -27,7 +27,7 @@ if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental
 const presetDays: Record<0 | 1 | 2 | 3, number[]> = {
   0: [],
   1: [0],
-  2: [0, 3],
+  2: DEFAULT_WORKOUT_DAYS,
   3: [0, 2, 4]
 };
 
@@ -227,7 +227,7 @@ export function WorkoutDayPicker({
             keyboardType="number-pad"
             maxLength={1}
             placeholder="1–5"
-            className="h-12 flex-1 text-base text-ink"
+            className="min-h-12 flex-1 text-[16px] text-ink"
             accessibilityLabel="Custom workouts per week"
           />
           <Text className="font-semibold text-muted">days/week</Text>

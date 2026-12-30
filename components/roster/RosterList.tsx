@@ -28,7 +28,7 @@ export function RosterList({ entries, today, onOpen }: Props) {
       <View className="mb-2 mt-2 flex-row items-center px-4">
         <Text accessibilityRole="header" className="flex-1 text-base font-bold text-ink">This week</Text>
         <View className="w-[132px] flex-row" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {WEEKDAYS.map((day, index) => <Text key={index} className={`flex-1 text-center text-xs ${index === todayIndex ? "font-bold text-accent" : "font-semibold text-muted"}`}>{day}</Text>)}
+          {WEEKDAYS.map((day, index) => <Text key={index} maxFontSizeMultiplier={1.4} className={`flex-1 text-center text-xs ${index === todayIndex ? "font-bold text-accent" : "font-semibold text-muted"}`}>{day}</Text>)}
         </View>
       </View>
       <View className="overflow-hidden rounded-3xl border border-line bg-surface">
@@ -45,7 +45,7 @@ export function RosterList({ entries, today, onOpen }: Props) {
             >
               <View className="min-w-0 flex-1 pr-3">
                 <Text numberOfLines={1} className="text-base font-semibold text-ink">{athlete.name}</Text>
-                <Text numberOfLines={2} className={`mt-0.5 text-sm leading-5 ${needsCare(status) ? "font-medium text-warm-ink" : "text-muted"}`}>{status.label}</Text>
+                <Text numberOfLines={3} className={`mt-0.5 text-sm leading-5 ${needsCare(status) ? "font-medium text-warm-ink" : "text-muted"}`}>{status.label}</Text>
               </View>
               <View className="w-[132px] flex-row">
                 {days.map((day) => (

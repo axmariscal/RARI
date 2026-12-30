@@ -55,7 +55,7 @@ export function PageBar({ title, leading, trailing }: { title: string; leading: 
   return (
     <View className="mx-auto w-full max-w-2xl flex-row items-center gap-3 px-5" style={{ height: BAR_HEIGHT }}>
       <View className="flex-1 items-start">{leading}</View>
-      <Text accessibilityRole="header" numberOfLines={1} className="max-w-[45%] text-base font-bold text-ink">{title}</Text>
+      <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.3} className="max-w-[45%] text-base font-bold text-ink">{title}</Text>
       <View className="flex-1 items-end">{trailing}</View>
     </View>
   );
@@ -99,7 +99,7 @@ export function Screen({ logo = false, title, subtitle, leading, trailing, toolb
               <View className={`justify-center ${trailing ? "pr-24" : ""}`} style={{ minHeight: BAR_HEIGHT }}>
                 <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit className="text-[32px] font-bold leading-[40px] tracking-tight text-ink">{title}</Text>
               </View>
-              {subtitle ? <Text numberOfLines={1} className="text-base text-muted">{subtitle}</Text> : null}
+              {subtitle ? <Text numberOfLines={2} className="text-base text-muted">{subtitle}</Text> : null}
               {toolbar ? <View className="mt-3">{toolbar}</View> : null}
               <View className="pt-4">{children}</View>
             </View>

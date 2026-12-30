@@ -91,7 +91,7 @@ export function EventAnswer({ event, athleteId, onAnswer }: { event: Announcemen
           ))}
         </View>
       ) : (
-        <Pressable accessibilityRole="button" accessibilityLabel={`${current ? "You’re going" : "You can’t make it"} to ${event.title}. Change your answer`} onPress={() => setChanging(true)} className="h-11 justify-center active:opacity-70">
+        <Pressable accessibilityRole="button" accessibilityLabel={`${current ? "You’re going" : "You can’t make it"} to ${event.title}. Change your answer`} onPress={() => setChanging(true)} className="min-h-11 justify-center py-1 active:opacity-70">
           <Text className="text-sm text-muted">{current ? "✓ You’re going" : "You can’t make it"}  <Text className="font-semibold text-accent">Change</Text></Text>
         </Pressable>
       )}

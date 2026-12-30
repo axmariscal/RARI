@@ -30,8 +30,8 @@ export function WeekList({ schedule: { today, locked, weekDates, workoutByDate, 
               className="min-h-16 flex-row items-center gap-3 px-4 py-2.5 active:opacity-70"
             >
               <View className="w-10">
-                <Text className="text-xs text-muted">{date.toLocaleDateString(undefined, { weekday: "short" })}</Text>
-                <Text className="text-lg font-bold leading-6 text-ink">{date.getDate()}</Text>
+                <Text numberOfLines={1} maxFontSizeMultiplier={1.4} className="text-xs text-muted">{date.toLocaleDateString(undefined, { weekday: "short" })}</Text>
+                <Text numberOfLines={1} maxFontSizeMultiplier={1.4} className="text-lg font-bold leading-6 text-ink">{date.getDate()}</Text>
               </View>
               <View className="min-w-0 flex-1">
                 <Text className={`text-base font-semibold ${selected ? "text-accent" : "text-ink"}`}>{day.title}</Text>

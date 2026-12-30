@@ -99,20 +99,20 @@ function AccessScreen() {
                 autoCapitalize="none"
                 autoCorrect={false}
                 placeholder="Paste the code from your coach"
-                className="h-14 rounded-2xl border border-line-strong bg-surface px-4 font-mono text-ink"
+                className="min-h-14 rounded-2xl border border-line-strong bg-surface px-4 font-mono text-ink"
               />
             </>
           ) : null}
           <Text className="mb-2 mt-8 text-sm font-semibold text-ink">Email</Text>
-          <TextInput value={email} onChangeText={setEmail} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => passwordInput.current?.focus()} autoCapitalize="none" keyboardType="email-address" className="h-14 rounded-2xl border border-line-strong bg-surface px-4 text-ink" />
+          <TextInput value={email} onChangeText={setEmail} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => passwordInput.current?.focus()} autoCapitalize="none" keyboardType="email-address" className="min-h-14 rounded-2xl border border-line-strong bg-surface px-4 text-ink" />
           <Text className="mb-2 mt-5 text-sm font-semibold text-ink">Password</Text>
-          <TextInput ref={passwordInput} value={password} onChangeText={setPassword} returnKeyType="go" onSubmitEditing={() => { if (!busy) void submit(); }} secureTextEntry className="h-14 rounded-2xl border border-line-strong bg-surface px-4 text-ink" />
+          <TextInput ref={passwordInput} value={password} onChangeText={setPassword} returnKeyType="go" onSubmitEditing={() => { if (!busy) void submit(); }} secureTextEntry className="min-h-14 rounded-2xl border border-line-strong bg-surface px-4 text-ink" />
           {error || appError ? <Text accessibilityRole="alert" className="mt-3 text-sm text-danger">{error ?? appError}</Text> : null}
           {notice ? <Text accessibilityRole="alert" className="mt-3 text-sm text-accent">{notice}</Text> : null}
-          <Pressable disabled={busy} onPress={() => void submit()} className="mt-6 h-14 items-center justify-center rounded-full bg-primary">
+          <Pressable accessibilityRole="button" disabled={busy} onPress={() => void submit()} className="mt-6 h-14 items-center justify-center rounded-full bg-primary">
             <Text className="font-semibold text-white">{busy ? "Please wait…" : creating ? "Create account" : "Sign in"}</Text>
           </Pressable>
-          <Pressable onPress={() => { setCreating(!creating); setError(null); setNotice(null); }} className="mt-5 items-center py-2">
+          <Pressable accessibilityRole="button" onPress={() => { setCreating(!creating); setError(null); setNotice(null); }} className="mt-5 items-center py-2">
             <Text className="text-sm font-semibold text-accent">{creating ? "Already have an account? Sign in" : "New to Mari? Create an account"}</Text>
           </Pressable>
         </View>
@@ -164,17 +164,17 @@ function AccountSetupScreen({ message }: { message: string }) {
           autoCapitalize="none"
           autoCorrect={false}
           placeholder="Paste the code from your coach"
-          className="h-14 rounded-2xl border border-line-strong bg-surface px-4 font-mono text-ink"
+          className="min-h-14 rounded-2xl border border-line-strong bg-surface px-4 font-mono text-ink"
         />
         {error ? <Text accessibilityRole="alert" className="mt-3 text-sm text-danger">{error}</Text> : null}
-        <Pressable disabled={busy} onPress={() => void redeem()} className="mt-5 h-12 items-center justify-center rounded-full bg-primary">
+        <Pressable accessibilityRole="button" disabled={busy} onPress={() => void redeem()} className="mt-5 h-12 items-center justify-center rounded-full bg-primary">
           <Text className="font-semibold text-white">{busy ? "Connecting…" : "Connect athlete profile"}</Text>
         </Pressable>
-        <Pressable onPress={() => void leaveAccount()} className="mt-4 items-center py-2">
+        <Pressable accessibilityRole="button" onPress={() => void leaveAccount()} className="mt-4 items-center py-2">
           <Text className="text-sm font-semibold text-muted">Sign out</Text>
         </Pressable>
         {accountRoles.includes("coach") ? (
-          <Pressable onPress={() => void setActiveRole("coach").catch((caught: unknown) => setError(getErrorMessage(caught, "Unable to switch workspace.")))} className="mt-2 items-center py-2">
+          <Pressable accessibilityRole="button" onPress={() => void setActiveRole("coach").catch((caught: unknown) => setError(getErrorMessage(caught, "Unable to switch workspace.")))} className="mt-2 items-center py-2">
             <Text className="text-sm font-semibold text-accent">Switch to coach workspace</Text>
           </Pressable>
         ) : null}

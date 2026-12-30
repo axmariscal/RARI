@@ -39,7 +39,7 @@ export function AthleteList() {
             clearButtonMode="while-editing"
             returnKeyType="search"
             accessibilityLabel="Search athletes by name"
-            className="h-12 rounded-2xl border border-line-strong bg-surface px-4 text-base text-ink"
+            className="min-h-12 rounded-2xl border border-line-strong bg-surface px-4 text-[16px] text-ink"
           />
         ) : undefined}
       >

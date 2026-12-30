@@ -26,7 +26,7 @@ export function BottomSheet({ visible, onClose, closeLabel, fill = false, onDism
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} onDismiss={onDismiss}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1 justify-end bg-black/40 md:justify-center md:px-6" style={{ paddingTop: insets.top + 8 }}>
-        <Pressable className="absolute inset-0" onPress={onClose} accessibilityLabel={closeLabel} />
+        <Pressable accessibilityRole="button" className="absolute inset-0" onPress={onClose} accessibilityLabel={closeLabel} />
         <View className={`shrink rounded-t-[32px] bg-surface md:mx-auto md:max-h-[92%] md:w-full md:max-w-xl md:rounded-[32px] ${Platform.OS === "ios" ? "-mb-10 pb-10 md:mb-0 md:pb-0" : ""} ${fill ? "flex-1" : ""}`}>
           {children}
         </View>

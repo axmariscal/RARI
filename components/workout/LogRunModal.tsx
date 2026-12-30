@@ -70,7 +70,7 @@ export function LogRunModal({ visible, workout, onClose, onSave }: Props) {
     void send(true, actualMiles, { duration_seconds: duration, heart_rate: beats, place });
   };
 
-  const field = "h-12 rounded-2xl border border-line-strong bg-panel px-4 text-base text-ink";
+  const field = "min-h-12 rounded-2xl border border-line-strong bg-panel px-4 text-[16px] text-ink";
   return (
     <BottomSheet visible={visible} onClose={onClose} closeLabel="Close run details">
       <ScrollView keyboardShouldPersistTaps="handled" className="grow-0 rounded-t-[32px]" contentContainerClassName="px-6 pb-10 pt-6 md:p-8">

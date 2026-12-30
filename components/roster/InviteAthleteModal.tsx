@@ -51,10 +51,10 @@ export function InviteAthleteModal({ visible, athleteName, onClose, onCreate }: 
           ) : null}
           {error ? <Text accessibilityRole="alert" className="mt-4 text-sm text-danger">{error}</Text> : null}
           <View className="mt-6 flex-row gap-3">
-            <Pressable onPress={onClose} className="h-12 flex-1 items-center justify-center rounded-full border border-line-strong">
+            <Pressable accessibilityRole="button" onPress={onClose} className="h-12 flex-1 items-center justify-center rounded-full border border-line-strong">
               <Text className="font-semibold text-ink">Done</Text>
             </Pressable>
-            <Pressable disabled={busy} onPress={() => void generate()} className="h-12 flex-1 items-center justify-center rounded-full bg-primary">
+            <Pressable accessibilityRole="button" disabled={busy} onPress={() => void generate()} className="h-12 flex-1 items-center justify-center rounded-full bg-primary">
               <Text className="font-semibold text-white">{busy ? "Creating…" : code ? "Create new code" : "Create invite code"}</Text>
             </Pressable>
           </View>
