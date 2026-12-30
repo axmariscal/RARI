@@ -14,7 +14,7 @@ export async function turnOnNotifications(): Promise<void> {
   if (!supabase) throw new Error("Notifications need a signed-in account.");
   if (Platform.OS === "web") throw new Error("Notifications work in the phone app only.");
   const projectId: unknown = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
-  if (typeof projectId !== "string") throw new Error("Notifications aren’t set up for this version of Rari yet.");
+  if (typeof projectId !== "string") throw new Error("Notifications aren’t set up for this version of Mari yet.");
 
   // Loaded here because Expo Go on Android can't load this module at all.
   const Notifications = await import("expo-notifications");
@@ -22,7 +22,7 @@ export async function turnOnNotifications(): Promise<void> {
     await Notifications.setNotificationChannelAsync("default", { name: "Reminders", importance: Notifications.AndroidImportance.DEFAULT });
   }
   const { status } = await Notifications.requestPermissionsAsync();
-  if (status !== "granted") throw new Error("Notifications are off for Rari. Turn them on in your phone’s Settings, then try again.");
+  if (status !== "granted") throw new Error("Notifications are off for Mari. Turn them on in your phone’s Settings, then try again.");
   const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
   const { error } = await supabase.rpc("register_push_token", { p_token: token });
   if (error) throw error;

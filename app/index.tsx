@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { useFonts } from "expo-font";
+import { useRef, useState, type ComponentRef } from "react";
+import { ActivityIndicator, Image, Platform, Pressable, ScrollView, Text, TextInput, useColorScheme, View } from "react-native";
 import { Redirect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppData } from "@/lib/AppContext";
@@ -8,26 +7,21 @@ import { useTheme } from "@/theme";
 import type { AccountRole } from "@/types";
 import { getErrorMessage } from "@/lib/errors";
 
-function RariMark({ size, fontLoaded }: { size: number; fontLoaded: boolean }) {
+/** The wordmark, in the version drawn for the current light or dark background. */
+function MariLogo() {
+  const dark = useColorScheme() === "dark";
   return (
-    <Text
-      accessibilityLabel="rari running"
-      style={{
-        color: "#FFFFFF",
-        fontFamily: fontLoaded ? "RariGaramondMark" : "Georgia",
-        fontSize: size * 0.9,
-        fontWeight: fontLoaded ? undefined : "bold",
-        fontStyle: fontLoaded ? undefined : "italic",
-        lineHeight: size,
-        transform: [{ scaleX: 0.8 }]
-      }}
-    >
-      r
-    </Text>
+    <Image
+      accessibilityLabel="Mari running"
+      accessibilityRole="image"
+      source={dark ? require("../assets/logo/mari-dark.png") : require("../assets/logo/mari-light.png")}
+      resizeMode="contain"
+      style={{ width: 200, height: 78 }}
+    />
   );
 }
 
-function AccessScreen({ fontLoaded }: { fontLoaded: boolean }) {
+function AccessScreen() {
   const { signIn, signUp, error: appError } = useAppData();
   const [selectedRole, setSelectedRole] = useState<AccountRole>("coach");
   const [creating, setCreating] = useState(false);
@@ -76,13 +70,13 @@ function AccessScreen({ fontLoaded }: { fontLoaded: boolean }) {
 
   return (
     <SafeAreaView className="bg-canvas" style={{ flex: 1, overflow: Platform.OS === "web" ? "scroll" : "visible" }}>
-      <ScrollView style={{ flex: 1 }} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerClassName="flex-grow justify-center px-6 py-10">
+      <ScrollView style={{ flex: 1 }} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerClassName="flex-grow justify-center px-6 pb-20 pt-10">
         <View className="mx-auto w-full max-w-md">
-          <View className="mb-8 h-14 w-14 items-center justify-center rounded-2xl bg-primary">
-            <RariMark size={56} fontLoaded={fontLoaded} />
+          <View className="mb-16 items-center">
+            <MariLogo />
           </View>
-          <Text className="text-3xl font-bold text-ink">{creating ? selectedRole === "athlete" ? "Join your team" : "Create your coach account" : "Welcome back"}</Text>
-          <Text className="mt-3 text-base leading-6 text-muted">{creating && selectedRole === "athlete" ? "Create an account with the one-time invite code from your coach." : selectedRole === "athlete" ? "Sign in to view your coach's training schedule." : "Sign in to manage your coaching roster and schedule."}</Text>
+          <Text className="text-center text-3xl font-bold text-ink">{creating ? selectedRole === "athlete" ? "Join your team" : "Create your coach account" : "Welcome back"}</Text>
+          <Text className="mt-3 text-center text-base leading-6 text-muted">{creating ? selectedRole === "athlete" ? "Create an account with the one-time invite code from your coach." : "Set up your roster and start planning training." : selectedRole === "athlete" ? "Sign in to view your coach's training schedule." : "Sign in to manage your coaching roster and schedule."}</Text>
           <View className="mt-6 flex-row rounded-full bg-control p-1">
             {(["coach", "athlete"] as const).map((role) => (
               <Pressable
@@ -119,7 +113,7 @@ function AccessScreen({ fontLoaded }: { fontLoaded: boolean }) {
             <Text className="font-semibold text-white">{busy ? "Please wait…" : creating ? "Create account" : "Sign in"}</Text>
           </Pressable>
           <Pressable onPress={() => { setCreating(!creating); setError(null); setNotice(null); }} className="mt-5 items-center py-2">
-            <Text className="text-sm font-semibold text-accent">{creating ? "Already have an account? Sign in" : "New to Rari? Create an account"}</Text>
+            <Text className="text-sm font-semibold text-accent">{creating ? "Already have an account? Sign in" : "New to Mari? Create an account"}</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -192,19 +186,12 @@ function AccountSetupScreen({ message }: { message: string }) {
 
 export default function EntryScreen() {
   const theme = useTheme();
-  const [fontLoaded, fontError] = useFonts({
-    RariGaramondMark: require("../assets/fonts/StempelGaramondLTStd-BoldItalic.otf")
-  });
   const { athleteProfile, activeRole, session, loading, error, demoMode } = useAppData();
-
-  useEffect(() => {
-    if (fontError) console.error("Unable to load the Rari wordmark font.", fontError);
-  }, [fontError]);
 
   if (loading) {
     return <View className="flex-1 items-center justify-center bg-canvas"><ActivityIndicator size="large" color={theme.accent} /></View>;
   }
-  if (!demoMode && !session) return <AccessScreen fontLoaded={fontLoaded} />;
+  if (!demoMode && !session) return <AccessScreen />;
   if (activeRole === "athlete") {
     if (athleteProfile) return <Redirect href="/athlete/today" />;
     return <AccountSetupScreen message={error ?? "Connect the one-time invite code from your coach to open your athlete workspace."} />;

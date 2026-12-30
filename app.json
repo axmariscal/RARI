@@ -1,17 +1,18 @@
 {
   "expo": {
-    "name": "Rari",
+    "name": "Mari",
     "slug": "stride-coach",
     "scheme": "stridecoach",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/icon/icon.png",
     "userInterfaceStyle": "automatic",
     "plugins": [
       "expo-router",
       [
         "expo-image-picker",
         {
-          "photosPermission": "Rari lets athletes choose an optional profile photo.",
+          "photosPermission": "Mari lets athletes choose an optional profile photo.",
           "cameraPermission": false,
           "microphonePermission": false
         }
@@ -23,10 +24,23 @@
       "typedRoutes": true
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "icon": {
+        "light": "./assets/icon/icon.png",
+        "dark": "./assets/icon/icon.png",
+        "tinted": "./assets/icon/icon-tinted.png"
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon/android-foreground.png",
+        "monochromeImage": "./assets/icon/android-foreground.png",
+        "backgroundColor": "#FF2362"
+      }
     },
     "web": {
-      "bundler": "metro"
+      "bundler": "metro",
+      "favicon": "./assets/icon/favicon.png"
     }
   }
 }

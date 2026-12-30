@@ -17,7 +17,7 @@ const rhythms: { value: CoachSettings["planning_rhythm"]; label: string }[] = [
   { value: "monthly", label: "Month by month" }
 ];
 
-/** How the coach plans, and what Rari may send them. Each change saves straight away. */
+/** How the coach plans, and what Mari may send them. Each change saves straight away. */
 export function ReminderSettings({ settings, onSave }: Props) {
   const theme = useTheme();
   const [on, setOn] = useState(false);
