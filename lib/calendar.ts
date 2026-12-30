@@ -8,6 +8,7 @@ export interface DayMark {
   kind: DayKind;
   /** A past run that was planned but never logged. */
   missed: boolean;
+  done: boolean;
   /** Read by screen readers, such as "Long run, 14 miles, completed". */
   label: string;
 }
@@ -23,7 +24,7 @@ export function getDayKind(workout: Workout): DayKind {
 export function getDayMarks(workouts: Workout[], locked: LockedWorkout[], today: string): Map<string, DayMark> {
   const marks = new Map<string, DayMark>();
   // Always the same mark, so it never hints at what is coming.
-  locked.forEach((item) => marks.set(item.date, { kind: "hidden", missed: false, label: "not shared yet" }));
+  locked.forEach((item) => marks.set(item.date, { kind: "hidden", missed: false, done: false, label: "not shared yet" }));
   workouts.forEach((workout) => {
     const kind = getDayKind(workout);
     const isRun = workout.activity_type === "run";
@@ -32,6 +33,7 @@ export function getDayMarks(workouts: Workout[], locked: LockedWorkout[], today:
     marks.set(workout.date, {
       kind,
       missed,
+      done: workout.completed_at !== null,
       label: [
         isRun ? KIND_LABELS[kind as RunType] : getActivityLabel(workout.activity_type),
         isRun && miles !== null ? `${miles} miles` : null,
@@ -70,6 +72,12 @@ export function getWeekStart(index: number): string {
 export function getMonthWeeks(monthStart: string, count = 6): string[] {
   const monday = getMonday(monthStart);
   return Array.from({ length: count }, (_, week) => addDays(monday, week * 7));
+}
+
+/** How many of those weeks have a day of the month in them: 4, 5 or 6. */
+export function getMonthRowCount(date: string): number {
+  const next = getMonthStart(getMonthIndex(date) + 1);
+  return getGridRow(addDays(next, -1)) + 1;
 }
 
 /** Which row of its month a date is on. */

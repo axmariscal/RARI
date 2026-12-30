@@ -1,5 +1,6 @@
 import { addDays, fromISODate, getMonday, toISODate } from "@/lib/mileage";
-import type { CoachSettings, Workout } from "@/types";
+import { getActivityLabel } from "@/lib/workout";
+import type { CoachSettings, LockedWorkout, Workout } from "@/types";
 
 export const DEFAULT_SETTINGS: CoachSettings = {
   time_zone: "UTC",
@@ -81,4 +82,12 @@ export function describeSettings(settings: CoachSettings): string {
   if (settings.release_mode === "day_of") return `${time} on the day`;
   const weekday = fromISODate(addDays("2024-01-01", settings.release_weekday)).toLocaleDateString(undefined, { weekday: "long" });
   return `${weekday} at ${time} for the week ahead`;
+}
+
+export function getLockedTitle(locked: LockedWorkout): string {
+  return locked.activity_type ? getActivityLabel(locked.activity_type) : "Training";
+}
+
+export function getLockedDetail(locked: LockedWorkout): string {
+  return locked.releases_at ? `Details at ${formatMoment(new Date(locked.releases_at), new Date())}` : "Your coach will share the details";
 }

@@ -1,12 +1,12 @@
-import { useCallback, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Platform, Pressable, Text, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
-import Animated, { FadeIn, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import Animated, { FadeIn, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { Pager } from "@/components/calendar/Pager";
-import { KindMark, ROW_HEIGHT, WeekRow } from "@/components/calendar/WeekRow";
+import { ROW_HEIGHT, WeekRow } from "@/components/calendar/WeekRow";
 import { PageBar, TopInset, usePullToRefresh, WEB_TAB_BAR_SPACE } from "@/components/ui/Screen";
 import {
-  getDayMarks, getGridRow, getLandingDate, getMonthWeeks, getMonthIndex, getMonthStart, getWeekIndex, getWeekStart, KIND_LABELS, MONTH_COUNT, WEEK_COUNT
+  getDayMarks, getGridRow, getLandingDate, getMonthRowCount, getMonthWeeks, getMonthIndex, getMonthStart, getWeekIndex, getWeekStart, MONTH_COUNT, WEEK_COUNT
 } from "@/lib/calendar";
 import { addDays, fromISODate, getMonday, getWeekDates } from "@/lib/mileage";
 import type { LockedWorkout, Workout } from "@/types";
@@ -14,19 +14,14 @@ import type { LockedWorkout, Workout } from "@/types";
 const TITLE_HEIGHT = 52;
 const WEEKDAYS_HEIGHT = 24;
 const GRID_HEIGHT = ROW_HEIGHT * 6;
-/** One hidden row more than a month shows, so its last week has something to peek at too. */
-const RENDERED_HEIGHT = GRID_HEIGHT + ROW_HEIGHT;
 /** Room for the handle that shows the calendar can be pulled. */
-const EDGE = 18;
-/** How much of the following week shows under a folded calendar. */
-const PEEK = 28;
+const EDGE = 24;
 const TOP = TITLE_HEIGHT + WEEKDAYS_HEIGHT;
 const OPEN_HEIGHT = TOP + GRID_HEIGHT + EDGE;
 /** How far to scroll before the month has folded into one week. */
-const FOLD = GRID_HEIGHT - ROW_HEIGHT - PEEK;
+const FOLD = GRID_HEIGHT - ROW_HEIGHT;
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const PINNED = { position: "absolute", left: 0, right: 0, top: 0, overflow: "hidden" } as const;
-const VEIL = { position: "absolute", left: 0, right: 0, top: ROW_HEIGHT, height: PEEK } as const;
 const FOLDED_OFFSET = { x: 0, y: FOLD };
 const NO_LOCKED: LockedWorkout[] = [];
 
@@ -41,18 +36,20 @@ interface Props {
   onRefresh?: () => Promise<void>;
   /** Opens on one week instead of the whole month. */
   startFolded?: boolean;
-  /** Shown beside the selected day, such as the week's miles. */
-  dayDetail?: string;
-  /** The selected day. */
+  /** Names the selected week, such as "This week". */
+  weekTitle: string;
+  /** Shown beside it, such as the week's miles. */
+  weekDetail?: string;
+  /** The selected week. */
   children: ReactNode;
 }
 
 /**
  * A month that follows the finger: swipe sideways to change month, scroll down and it folds
- * into the selected week, then swipe sideways to change week. A sliver of the following week and
- * a handle hint that it pulls back down. The selected day sits underneath.
+ * into the selected week, then swipe sideways to change week. A handle shows that it pulls back
+ * down. The selected week is listed underneath.
  */
-export function CalendarScreen({ bar, workouts, locked = NO_LOCKED, selectedDate, today, onSelectDate, onRefresh, startFolded = false, dayDetail, children }: Props) {
+export function CalendarScreen({ bar, workouts, locked = NO_LOCKED, selectedDate, today, onSelectDate, onRefresh, startFolded = false, weekTitle, weekDetail, children }: Props) {
   const refreshControl = usePullToRefresh(onRefresh);
   const scroll = useAnimatedRef<Animated.ScrollView>();
   const scrollY = useSharedValue(startFolded ? FOLD : 0);
@@ -62,6 +59,12 @@ export function CalendarScreen({ bar, workouts, locked = NO_LOCKED, selectedDate
   const [folded, setFolded] = useState(startFolded);
   const placed = useRef(false);
   const row = getGridRow(selectedDate);
+  // Months are always scrolled as six rows, so swiping never moves the page. Shorter ones close the gap here.
+  const emptyRows = (6 - getMonthRowCount(selectedDate)) * ROW_HEIGHT;
+  const gap = useSharedValue(emptyRows);
+  useEffect(() => {
+    gap.value = withTiming(emptyRows, { duration: 220 });
+  }, [emptyRows, gap]);
   const marks = useMemo(() => getDayMarks(workouts, locked, today), [workouts, locked, today]);
 
   const onScroll = useAnimatedScrollHandler((event) => {
@@ -74,9 +77,13 @@ export function CalendarScreen({ bar, workouts, locked = NO_LOCKED, selectedDate
   // The calendar lives inside the scrolling page, so dragging it scrolls. It is pushed down by
   // exactly as much as the page moved up, which keeps it still while its lower edge rises.
   const pinned = useAnimatedStyle(() => ({
-    height: OPEN_HEIGHT - Math.min(Math.max(scrollY.value, 0), FOLD),
+    height: OPEN_HEIGHT - Math.min(Math.max(scrollY.value, 0), FOLD) - gap.value * (1 - Math.min(Math.max(scrollY.value / FOLD, 0), 1)),
     transform: [{ translateY: Math.max(scrollY.value, 0) }]
   }));
+  const below = useAnimatedStyle(() => ({
+    transform: [{ translateY: -gap.value * (1 - Math.min(Math.max(scrollY.value / FOLD, 0), 1)) }]
+  }));
+  const outside = useAnimatedStyle(() => ({ opacity: Math.min(Math.max(scrollY.value / FOLD, 0), 1) }));
   // Rows above the selected week slide out of the top as the rows below it are covered.
   const grid = useAnimatedStyle(() => ({
     transform: [{ translateY: -row * ROW_HEIGHT * Math.min(Math.max(scrollY.value / FOLD, 0), 1) }]
@@ -85,26 +92,22 @@ export function CalendarScreen({ bar, workouts, locked = NO_LOCKED, selectedDate
   const renderMonth = useCallback((index: number) => {
     const month = getMonthStart(index).slice(0, 7);
     return (
-      <View style={{ width, height: RENDERED_HEIGHT }}>
-        {getMonthWeeks(`${month}-01`, 7).map((weekStart) => (
-          <WeekRow key={weekStart} weekStart={weekStart} marks={marks} month={month} today={today} selectedDate={selectedDate.startsWith(month) && getMonday(selectedDate) === weekStart ? selectedDate : null} onSelect={onSelectDate} />
-        ))}
+      <View style={{ width, height: GRID_HEIGHT }}>
+        {getMonthWeeks(`${month}-01`).map((weekStart) => {
+          const current = selectedDate.startsWith(month) && getMonday(selectedDate) === weekStart;
+          return <WeekRow key={weekStart} weekStart={weekStart} marks={marks} month={month} today={today} selectedDate={current ? selectedDate : null} outsideStyle={current ? outside : undefined} onSelect={onSelectDate} />;
+        })}
       </View>
     );
-  }, [marks, onSelectDate, selectedDate, today, width]);
+  }, [marks, onSelectDate, outside, selectedDate, today, width]);
   const renderWeek = useCallback((index: number) => {
     const weekStart = getWeekStart(index);
     return (
-      <View style={{ width, height: ROW_HEIGHT + PEEK, overflow: "hidden" }}>
+      <View style={{ width, height: ROW_HEIGHT }}>
         <WeekRow weekStart={weekStart} marks={marks} today={today} selectedDate={getMonday(selectedDate) === weekStart ? selectedDate : null} onSelect={onSelectDate} />
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <WeekRow weekStart={addDays(weekStart, 7)} marks={marks} today={today} selectedDate={null} onSelect={onSelectDate} />
-        </View>
       </View>
     );
   }, [marks, onSelectDate, selectedDate, today, width]);
-
-  const veil = useAnimatedStyle(() => ({ opacity: 0.65 * Math.min(Math.max(scrollY.value / FOLD, 0), 1) }));
 
   // Browsers ignore a starting scroll position, so they are moved there once instead.
   const onLayout = (event: LayoutChangeEvent) => {
@@ -124,8 +127,8 @@ export function CalendarScreen({ bar, workouts, locked = NO_LOCKED, selectedDate
   const step = (direction: number) => folded ? goToWeek(getWeekIndex(selectedDate) + direction) : goToMonth(getMonthIndex(selectedDate) + direction);
   const toggleFold = () => scroll.current?.scrollTo({ y: folded ? 0 : FOLD, animated: true });
   const unit = folded ? "week" : "month";
-  const title = fromISODate(selectedDate).toLocaleDateString(undefined, { month: "long", year: "numeric" });
-  const dayTitle = fromISODate(selectedDate).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  const sameYear = selectedDate.slice(0, 4) === today.slice(0, 4);
+  const title = fromISODate(selectedDate).toLocaleDateString(undefined, sameYear ? { month: "long" } : { month: "long", year: "numeric" });
 
   return (
     <View className="flex-1 bg-canvas">
@@ -148,22 +151,16 @@ export function CalendarScreen({ bar, workouts, locked = NO_LOCKED, selectedDate
         refreshControl={refreshControl}
       >
         <View className="mx-auto w-full max-w-2xl px-3" style={{ minHeight: viewHeight + FOLD, paddingTop: OPEN_HEIGHT, paddingBottom: Platform.OS === "web" ? WEB_TAB_BAR_SPACE : 32 }}>
-          <Animated.View key={selectedDate} entering={FadeIn.duration(160)}>
-            <View className="px-2 pt-4">
-              <View className="mb-3 flex-row items-baseline justify-between gap-3">
-                <Text accessibilityRole="header" className="text-base font-bold text-ink">{selectedDate === today ? "Today" : dayTitle}</Text>
-                {dayDetail ? <Text className="text-sm text-muted">{dayDetail}</Text> : null}
+          <Animated.View style={below}>
+            <Animated.View key={getMonday(selectedDate)} entering={FadeIn.duration(160)}>
+              <View className="px-2 pt-4">
+                <View className="mb-3 flex-row items-baseline justify-between gap-3 px-1">
+                  <Text accessibilityRole="header" className="text-base font-bold text-ink">{weekTitle}</Text>
+                  {weekDetail ? <Text className="text-sm text-muted">{weekDetail}</Text> : null}
+                </View>
+                {children}
               </View>
-              {children}
-              <View className="mt-6 flex-row flex-wrap justify-center gap-x-4 gap-y-2">
-                {(Object.keys(KIND_LABELS) as (keyof typeof KIND_LABELS)[]).map((kind) => (
-                  <View key={kind} className="flex-row items-center gap-1.5">
-                    <KindMark kind={kind} />
-                    <Text className="text-xs text-muted">{KIND_LABELS[kind]}</Text>
-                  </View>
-                ))}
-              </View>
-            </View>
+            </Animated.View>
           </Animated.View>
 
           {/* Class names on animated views are ignored in browsers, so the layout is a style. */}
@@ -194,20 +191,17 @@ export function CalendarScreen({ bar, workouts, locked = NO_LOCKED, selectedDate
                 <View className="overflow-hidden" style={{ height: GRID_HEIGHT }}>
                   {/* Both stay ready and only trade places once folded, when they look identical. */}
                   <Animated.View style={[grid, { opacity: folded ? 0 : 1 }]} pointerEvents={folded ? "none" : "auto"} accessibilityElementsHidden={folded} importantForAccessibility={folded ? "no-hide-descendants" : "auto"}>
-                    <Pager index={getMonthIndex(selectedDate)} count={MONTH_COUNT} width={width} height={RENDERED_HEIGHT} animated={!folded} renderPage={renderMonth} onSettle={goToMonth} />
+                    <Pager index={getMonthIndex(selectedDate)} count={MONTH_COUNT} width={width} height={GRID_HEIGHT} animated={!folded} renderPage={renderMonth} onSettle={goToMonth} />
                   </Animated.View>
                   <View className="absolute left-0 top-0" style={{ opacity: folded ? 1 : 0 }} pointerEvents={folded ? "auto" : "none"} accessibilityElementsHidden={!folded} importantForAccessibility={folded ? "auto" : "no-hide-descendants"}>
-                    <Pager index={getWeekIndex(getMonday(selectedDate))} count={WEEK_COUNT} width={width} height={ROW_HEIGHT + PEEK} animated={folded} renderPage={renderWeek} onSettle={goToWeek} />
+                    <Pager index={getWeekIndex(getMonday(selectedDate))} count={WEEK_COUNT} width={width} height={ROW_HEIGHT} animated={folded} renderPage={renderWeek} onSettle={goToWeek} />
                   </View>
-                  {/* Tapping the sliver opens the month rather than picking a half-hidden day. */}
-                  <Animated.View style={[VEIL, veil]} pointerEvents="none"><View className="flex-1 bg-canvas" /></Animated.View>
-                  {folded ? <Pressable accessible={false} onPress={toggleFold} style={VEIL} /> : null}
                 </View>
               ) : null}
             </View>
-            <View className="absolute bottom-0 left-0 right-0 items-center justify-center border-b border-line bg-canvas" style={{ height: EDGE }} pointerEvents="none">
-              <View className="h-1 w-9 rounded-full bg-track" />
-            </View>
+            <Pressable accessible={false} hitSlop={{ bottom: 12 }} onPress={toggleFold} className="absolute bottom-0 left-0 right-0 items-center justify-center border-b border-line bg-canvas" style={{ height: EDGE }}>
+              <View className="h-[5px] w-10 rounded-full bg-track" />
+            </Pressable>
           </Animated.View>
         </View>
       </Animated.ScrollView>

@@ -102,7 +102,7 @@ export interface LocalData {
   workouts: Workout[];
 }
 
-export type AnnouncementCategory = "practice" | "race" | "general";
+export type AnnouncementCategory = "practice" | "race" | "meeting" | "meetup" | "general";
 
 /** What a coach writes. */
 export interface AnnouncementDraft {
@@ -117,9 +117,12 @@ export interface AnnouncementDraft {
   pinned: boolean;
 }
 
+/** A message with a date is an event: it is listed by date, and athletes say if they are going. */
 export interface Announcement extends AnnouncementDraft {
   id: string;
   created_at: string;
   updated_at: string;
   confirmedAthleteIds: string[];
+  /** Who said they are going (true) or can't make it (false), by athlete. Events only. */
+  answers: Record<string, boolean>;
 }

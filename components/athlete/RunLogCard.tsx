@@ -3,6 +3,7 @@ import { FinishMark } from "@/components/athlete/FinishMark";
 import { RunFeedback, type SaveFeedback } from "@/components/athlete/RunFeedback";
 import { RunFacts } from "@/components/schedule/RunFacts";
 import { formatMiles } from "@/lib/mileage";
+import { getCoachNotes } from "@/lib/runCopy";
 import { getRunFacts } from "@/lib/runFacts";
 import type { Workout } from "@/types";
 
@@ -15,29 +16,30 @@ interface Props {
   highlight: string | null;
   onChangeMiles: (miles: number) => void;
   onEdit: () => void;
-  onUndo: () => void;
   onSaveFeedback: SaveFeedback;
 }
 
-export function RunLogCard({ workout, saving, justFinished, highlight, onChangeMiles, onEdit, onUndo, onSaveFeedback }: Props) {
+/** A finished run in the athlete's week: the distance, how it felt and what the coach said. */
+export function RunLogCard({ workout, saving, justFinished, highlight, onChangeMiles, onEdit, onSaveFeedback }: Props) {
   const miles = workout.actual_miles;
-  const title = miles !== null ? `${formatMiles(miles)} ${miles === 1 ? "mile" : "miles"}, done` : "Run complete";
+  const notes = getCoachNotes(workout.notes);
   return (
-    <View className="mb-3 overflow-hidden rounded-3xl border border-line bg-surface">
-      <View className="border-b border-line">
-        <View className="items-center px-5 pb-5 pt-6">
-          <FinishMark animate={justFinished} />
-          <Text accessibilityRole="header" className="mt-3 text-2xl font-bold tracking-tight text-ink">{title}</Text>
-          {highlight ? <Text className="mt-1 text-center text-base text-muted">{highlight}</Text> : null}
+    <View className="-mx-4 -mb-4">
+      {justFinished ? (
+        <View className="items-center px-4 pb-4 pt-2">
+          <FinishMark animate />
+          <Text accessibilityRole="header" className="mt-3 text-2xl font-bold tracking-tight text-ink">
+            {miles !== null ? `${formatMiles(miles)} ${miles === 1 ? "mile" : "miles"}, done` : "Run complete"}
+          </Text>
         </View>
-        {/* Without a plan the row only exists as a completed run, so it can't be un-completed. */}
-        {workout.planned_miles !== null ? (
-          <Pressable disabled={saving} accessibilityRole="button" accessibilityLabel="Undo run complete" onPress={onUndo} className="absolute right-1 top-1 h-11 justify-center px-4">
-            <Text className="text-sm font-semibold text-accent">Undo</Text>
-          </Pressable>
-        ) : null}
-      </View>
-      <View className="flex-row items-center justify-between px-5 py-4">
+      ) : null}
+      {highlight || notes ? (
+        <View className="gap-1 px-4 pb-3">
+          {highlight ? <Text className={`text-base font-semibold text-accent ${justFinished ? "text-center" : ""}`}>{highlight}</Text> : null}
+          {notes ? <Text className="text-base leading-6 text-muted">{notes}</Text> : null}
+        </View>
+      ) : null}
+      <View className="flex-row items-center justify-between border-t border-line px-4 py-3">
         <Pressable disabled={saving} accessibilityRole="button" accessibilityLabel={miles === null ? "Add run details" : `You ran ${formatMiles(miles)} miles. Edit run details`} onPress={onEdit} className="min-h-11 justify-center">
           <Text className="text-base text-ink">
             {miles === null ? "Distance not logged  " : `You ran ${formatMiles(miles)} mi  `}
@@ -62,7 +64,7 @@ export function RunLogCard({ workout, saving, justFinished, highlight, onChangeM
           </View>
         ) : null}
       </View>
-      {getRunFacts(workout).length > 1 ? <View className="border-t border-line px-5 py-4"><RunFacts workout={workout} /></View> : null}
+      {getRunFacts(workout).length > 1 ? <View className="border-t border-line px-4 py-4"><RunFacts workout={workout} /></View> : null}
       <RunFeedback key={workout.id} workout={workout} onSave={onSaveFeedback} />
     </View>
   );

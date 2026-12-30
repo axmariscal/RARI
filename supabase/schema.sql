@@ -448,7 +448,7 @@ create policy "Athletes delete their own avatars"
 create table if not exists public.announcements (
   id uuid primary key default gen_random_uuid(),
   coach_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
-  category text not null check (category in ('practice', 'race', 'general')),
+  category text not null check (category in ('practice', 'race', 'meeting', 'meetup', 'general')),
   title text not null check (length(trim(title)) between 1 and 120),
   body text not null default '' check (length(body) <= 2000),
   -- Local date and time at the event, so they read the same in every time zone.
@@ -467,6 +467,12 @@ create table if not exists public.announcement_receipts (
   confirmed_at timestamptz not null default now(),
   primary key (announcement_id, athlete_id)
 );
+
+-- Added with events: more kinds, and whether each athlete is going. Null means they only confirmed.
+alter table public.announcements drop constraint if exists announcements_category_check;
+alter table public.announcements add constraint announcements_category_check
+  check (category in ('practice', 'race', 'meeting', 'meetup', 'general'));
+alter table public.announcement_receipts add column if not exists going boolean;
 
 create index if not exists announcements_coach_created_idx on public.announcements (coach_id, created_at desc);
 create index if not exists announcement_receipts_athlete_idx on public.announcement_receipts (athlete_id);
@@ -496,6 +502,7 @@ create policy "Athletes read their coach's announcements"
 
 drop policy if exists "Coaches and athletes read their receipts" on public.announcement_receipts;
 drop policy if exists "Athletes confirm their coach's announcements" on public.announcement_receipts;
+drop policy if exists "Athletes change their own answers" on public.announcement_receipts;
 
 create policy "Coaches and athletes read their receipts"
   on public.announcement_receipts for select
@@ -527,13 +534,32 @@ create policy "Athletes confirm their coach's announcements"
     )
   );
 
+create policy "Athletes change their own answers"
+  on public.announcement_receipts for update
+  to authenticated
+  using (
+    exists (
+      select 1 from public.athletes
+      where athletes.id = announcement_receipts.athlete_id
+        and athletes.auth_user_id = (select auth.uid())
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.athletes
+      where athletes.id = announcement_receipts.athlete_id
+        and athletes.auth_user_id = (select auth.uid())
+    )
+  );
+
 revoke all on public.announcements from anon, authenticated;
 revoke all on public.announcement_receipts from anon, authenticated;
 grant select, delete on public.announcements to authenticated;
 grant insert (category, title, body, event_date, event_time, location, pinned) on public.announcements to authenticated;
 grant update (category, title, body, event_date, event_time, location, pinned) on public.announcements to authenticated;
 grant select on public.announcement_receipts to authenticated;
-grant insert (announcement_id, athlete_id) on public.announcement_receipts to authenticated;
+grant insert (announcement_id, athlete_id, going) on public.announcement_receipts to authenticated;
+grant update (going) on public.announcement_receipts to authenticated;
 
 -- A changed time or place must be confirmed again. Pinning alone doesn't count.
 create or replace function public.reset_announcement_receipts()

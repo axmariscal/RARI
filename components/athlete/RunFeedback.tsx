@@ -33,7 +33,7 @@ export function RunFeedback({ workout, onSave }: Props) {
   };
 
   return (
-    <View className="border-t border-line p-5">
+    <View className="border-t border-line p-4">
       <View className="flex-row items-baseline justify-between">
         <Text className="text-base font-bold text-ink">How did it feel?</Text>
         {workout.effort ? <Text className="text-sm font-semibold text-accent">{getEffortLabel(workout.effort)}</Text> : null}

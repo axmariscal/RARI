@@ -1,10 +1,13 @@
+import { listNames } from "@/lib/board";
 import { addDays, fromISODate, toISODate } from "@/lib/mileage";
 import type { Announcement, AnnouncementCategory } from "@/types";
 
 export const announcementCategories: { value: AnnouncementCategory; label: string }[] = [
+  { value: "general", label: "General" },
   { value: "practice", label: "Practice" },
   { value: "race", label: "Race" },
-  { value: "general", label: "General" }
+  { value: "meeting", label: "Meeting" },
+  { value: "meetup", label: "Meet-up" }
 ];
 
 export function getCategoryLabel(category: AnnouncementCategory): string {
@@ -50,6 +53,30 @@ export function isCurrent(announcement: Announcement, today: string): boolean {
 export function sortAnnouncements(announcements: Announcement[], today: string): Announcement[] {
   const rank = (item: Announcement) => (item.pinned && isCurrent(item, today) ? 1 : 0);
   return [...announcements].sort((a, b) => rank(b) - rank(a) || b.updated_at.localeCompare(a.updated_at));
+}
+
+/** Today's and later events, soonest first. Ones without a time come first on their day. */
+export function getUpcomingEvents(announcements: Announcement[], today: string): Announcement[] {
+  const when = (item: Announcement) => `${item.event_date} ${item.event_time ?? ""}`;
+  return announcements.filter((item) => item.event_date !== null && item.event_date >= today).sort((a, b) => when(a).localeCompare(when(b)));
+}
+
+/** Events that are over, most recent first. */
+export function getPastEvents(announcements: Announcement[], today: string): Announcement[] {
+  return announcements.filter((item) => item.event_date !== null && item.event_date < today).sort((a, b) => b.event_date!.localeCompare(a.event_date!));
+}
+
+/** "3 going · 1 can't · waiting on Sam", for the coach. Athletes who can't see the event aren't waited on. */
+export function describeAnswers({ answers }: Pick<Announcement, "answers">, athletes: { id: string; name: string }[]): string {
+  if (!athletes.length) return "No connected athletes yet";
+  const going = athletes.filter(({ id }) => answers[id] === true).length;
+  const cannot = athletes.filter(({ id }) => answers[id] === false).length;
+  const waiting = athletes.filter(({ id }) => answers[id] === undefined);
+  return [
+    going ? `${going} going` : null,
+    cannot ? `${cannot} can’t` : null,
+    waiting.length === athletes.length ? "No answers yet" : waiting.length ? `waiting on ${listNames(waiting.map(({ name }) => name))}` : null
+  ].filter(Boolean).join(" · ");
 }
 
 /** Turns "7", "7:30" or "0730" plus AM/PM into HH:MM, or null when it isn't a time. */

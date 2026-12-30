@@ -5,18 +5,18 @@ import { CoachReportCard } from "@/components/schedule/CoachReportCard";
 import { CoachRunCard } from "@/components/schedule/CoachRunCard";
 import { InviteAthleteModal } from "@/components/roster/InviteAthleteModal";
 import { TemplateChoice } from "@/components/schedule/TemplateChoice";
-import { WeekCard } from "@/components/schedule/WeekCard";
-import { WorkoutSummary } from "@/components/schedule/WorkoutSummary";
+import { DayNotes } from "@/components/schedule/DayNotes";
+import { WeekList } from "@/components/schedule/WeekList";
 import { formatWeekRange, useSchedule } from "@/components/schedule/useSchedule";
 import { ErrorNotice } from "@/components/ui/ErrorNotice";
 import { HeaderButton } from "@/components/ui/HeaderButton";
-import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { EditWorkoutModal } from "@/components/workout/EditWorkoutModal";
 import { MonthlyTemplateModal } from "@/components/workout/MonthlyTemplateModal";
 import { WeeklyTemplateModal } from "@/components/workout/WeeklyTemplateModal";
 import { useAppData } from "@/lib/AppContext";
 import { fromISODate } from "@/lib/mileage";
 import { formatMoment, getRelease, isReleased } from "@/lib/release";
+import { getCoachNotes } from "@/lib/runCopy";
 import { useTeam } from "@/lib/TeamContext";
 import { hasWorkoutPlan } from "@/lib/workout";
 import type { Athlete } from "@/types";
@@ -68,6 +68,8 @@ export function CoachSchedule({ athlete, initialDate, onBack }: Props) {
         selectedDate={selectedDate}
         today={schedule.today}
         onSelectDate={setSelectedDate}
+        weekTitle={schedule.weekTitle}
+        weekDetail={schedule.progress}
         onRefresh={refresh ? async () => { await Promise.all([refresh(), refreshTeam()]); } : undefined}
       >
         <ErrorNotice message={error} />
@@ -84,18 +86,22 @@ export function CoachSchedule({ athlete, initialDate, onBack }: Props) {
         ) : null}
 
         {report ? excuseCard : null}
-        {workout?.completed_at ? <CoachRunCard key={workout.id} workout={workout} firstName={firstName} onReply={replyToRun} /> : null}
-        <WorkoutSummary
-          workout={workout}
-          emptyMessage="This day is open. Plan a run, rest day or cross-training session."
-          action={<PrimaryButton label={planned ? "Edit workout" : "Plan this day"} onPress={() => setEditing(true)} />}
-        />
-        {release ? (
-          <Text className="mt-3 text-center text-sm text-muted">
-            {release instanceof Date ? `${firstName} can see this at ${formatMoment(release, now)}` : `Hidden from ${firstName} until you release it`}
-          </Text>
-        ) : null}
-        <WeekCard schedule={schedule} />
+        <WeekList schedule={schedule}>
+          {workout?.completed_at ? <CoachRunCard key={workout.id} workout={workout} firstName={firstName} onReply={replyToRun} /> : null}
+          <DayNotes
+            notes={workout ? getCoachNotes(workout.notes) : ""}
+            empty={!workout ? "This day is open. Plan a run, rest day or cross-training session." : workout.activity_type === "rest" ? "A day off." : "No notes yet."}
+          >
+            <Pressable accessibilityRole="button" onPress={() => setEditing(true)} className={`h-12 items-center justify-center rounded-full px-6 active:opacity-80 ${planned ? "bg-accent-soft" : "bg-primary"}`}>
+              <Text className={`text-base font-semibold ${planned ? "text-accent" : "text-white"}`}>{planned ? "Edit workout" : "Plan this day"}</Text>
+            </Pressable>
+          </DayNotes>
+          {release ? (
+            <Text className="mt-3 text-center text-sm text-muted">
+              {release instanceof Date ? `${firstName} can see this at ${formatMoment(release, now)}` : `Hidden from ${firstName} until you release it`}
+            </Text>
+          ) : null}
+        </WeekList>
         {report ? null : excuseCard}
       </CalendarScreen>
 

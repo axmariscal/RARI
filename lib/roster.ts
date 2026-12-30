@@ -17,6 +17,11 @@ export interface RosterStatus {
   missedDates?: string[];
 }
 
+/** Injury, illness, missed runs or a run that felt too hard, as opposed to planning jobs and notes. */
+export function needsCare({ kind }: RosterStatus): boolean {
+  return kind === "report" || kind === "missed" || kind === "hard";
+}
+
 const REPORT_LABELS: Record<ReportKind, string> = { injury: "Injured", illness: "Sick", away: "Away" };
 const HARD_TITLES = ["Workout", "Double-threshold workout"];
 

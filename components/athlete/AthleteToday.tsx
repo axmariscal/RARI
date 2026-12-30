@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, Pressable, Text, View } from "react-native";
 import type { UpdateCompletion } from "@/components/athlete/AthleteDay";
-import { getLockedDetail, getLockedTitle } from "@/components/athlete/LockedDay";
 import { NoteModal } from "@/components/athlete/NoteModal";
 import type { SaveFeedback } from "@/components/athlete/RunFeedback";
 import { CardButton, CardLink, CardScroll, CardText, CardTitle, isLong } from "@/components/cards/CardParts";
 import { CardStack, type StackCard } from "@/components/cards/CardStack";
 import { HoldButton } from "@/components/cards/HoldButton";
 import { KIND_TONES, TONES, type CardTone } from "@/components/cards/tones";
+import { EventAnswer, type AnswerEvent } from "@/components/messages/EventList";
+import { ComingUp, TodayEvents } from "@/components/messages/HomeEvents";
 import { useSchedule } from "@/components/schedule/useSchedule";
 import { ErrorNotice } from "@/components/ui/ErrorNotice";
 import { ProgressRing } from "@/components/ui/ProgressRing";
@@ -19,6 +20,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { celebrate } from "@/lib/haptics";
 import { addDays, formatMiles, fromISODate, getWeekDates } from "@/lib/mileage";
 import { describeCountdown, describeRestDay, getGreeting, getRaceBuild, getRunHighlight, getWeeksOnPlan } from "@/lib/progress";
+import { getLockedDetail, getLockedTitle } from "@/lib/release";
 import { getCoachNotes, getRunLine } from "@/lib/runCopy";
 import { RunFacts } from "@/components/schedule/RunFacts";
 import { getRunFacts } from "@/lib/runFacts";
@@ -38,6 +40,11 @@ interface Props {
   /** The newest team message the athlete hasn't confirmed. */
   message?: Announcement;
   onConfirmMessage: (id: string) => Promise<void>;
+  /** Today's and later events, soonest first. */
+  events: Announcement[];
+  athleteId: string;
+  onAnswerEvent: AnswerEvent;
+  onSeeEvents: () => void;
   /** Shown under the cards. */
   footer?: ReactNode;
   onSeeProgress: () => void;
@@ -69,7 +76,7 @@ function describeDay(workout: Workout | undefined, locked: LockedWorkout | undef
   return { tone, value: workout.planned_miles !== null ? `${formatMiles(workout.planned_miles)} mi` : undefined, title: getWorkoutTitle(workout), text: text ?? "" };
 }
 
-export function AthleteToday({ name, workouts, locked, excusedWeeks, race, error, message, onConfirmMessage, footer, onSeeProgress, onRefresh, onUpdateCompletion, onSaveFeedback }: Props) {
+export function AthleteToday({ name, workouts, locked, excusedWeeks, race, error, message, onConfirmMessage, events, athleteId, onAnswerEvent, onSeeEvents, footer, onSeeProgress, onRefresh, onUpdateCompletion, onSaveFeedback }: Props) {
   const { today, longDate, workout, lockedDay, workoutByDate, completed, planned } = useSchedule(workouts, { locked });
   // Null follows the day: today's run first, then tomorrow once the run is done and rated.
   const [chosen, setChosen] = useState<string | null>(null);
@@ -305,7 +312,9 @@ export function AthleteToday({ name, workouts, locked, excusedWeeks, race, error
     <>
       <Screen logo title={getGreeting(name, new Date().getHours(), done)} subtitle={longDate} onRefresh={onRefresh}>
         <ErrorNotice message={problem ?? error} />
+        <TodayEvents events={events} today={today} onOpen={onSeeEvents} />
         <CardStack cards={cards} openKey={openKey} onOpen={open} />
+        <ComingUp events={events} today={today} limit={2} onOpen={onSeeEvents} renderAnswer={(event) => <EventAnswer event={event} athleteId={athleteId} onAnswer={onAnswerEvent} />} />
         {footer}
       </Screen>
       {workout?.completed_at ? (

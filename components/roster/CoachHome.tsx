@@ -14,10 +14,14 @@ import { usePutOff } from "@/components/roster/usePutOff";
 import { useRoster, type RosterEntry } from "@/components/roster/useRoster";
 import { RunFacts } from "@/components/schedule/RunFacts";
 import { CaughtUpMark } from "@/components/ui/CaughtUpMark";
+import { EventCount } from "@/components/messages/EventList";
+import { ComingUp, TodayEvents } from "@/components/messages/HomeEvents";
 import { ErrorNotice } from "@/components/ui/ErrorNotice";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
+import { describeAnswers, getUpcomingEvents } from "@/lib/announcements";
 import { useAppData } from "@/lib/AppContext";
+import { useMessages } from "@/lib/MessagesContext";
 import { getTodayProgress, listNames } from "@/lib/board";
 import { getCoachCards, getPutOffKey, type CoachCard } from "@/lib/coachCards";
 import { getErrorMessage } from "@/lib/errors";
@@ -27,7 +31,7 @@ import { AWAY_REPLIES, getReplies } from "@/lib/replies";
 import { getRunFacts, PLACE_LABELS } from "@/lib/runFacts";
 import { getReportLabel } from "@/lib/roster";
 import { useTeam } from "@/lib/TeamContext";
-import type { ReplyMood, Workout } from "@/types";
+import type { Announcement, ReplyMood, Workout } from "@/types";
 import { getCompletedMiles, getEffortLabel, getWorkoutTitle } from "@/lib/workout";
 
 interface Choice {
@@ -81,6 +85,7 @@ export function CoachHome() {
   const { width } = useWindowDimensions();
   // On a computer people click as much as they swipe, so every reply gets a button.
   const showsAllReplies = Platform.OS === "web" && width >= 640;
+  const { announcements, refresh: refreshMessages } = useMessages();
   const roster = useRoster();
   const today = toISODate(new Date());
   const [putOffKeys, putOff, bringBack] = usePutOff(today);
@@ -292,6 +297,10 @@ export function CoachHome() {
 
   const progress = getTodayProgress(roster.map((entry) => ({ name: entry.athlete.name, workouts: entry.workouts })), today);
   const hasRun = progress.total ? `${progress.done} of ${progress.total} have run today` : "No runs today";
+  const events = getUpcomingEvents(announcements, today);
+  const connected = roster.filter((entry) => entry.connected).map((entry) => entry.athlete);
+  const countAnswers = (event: Announcement) => describeAnswers(event, connected);
+  const openMessages = () => router.push("/coach/messages");
   const title = !roster.length ? "Welcome" : stack.length ? `${stack.length} to answer` : "All caught up";
 
   return (
@@ -300,9 +309,10 @@ export function CoachHome() {
         logo
         title={title}
         subtitle={roster.length ? hasRun : undefined}
-        onRefresh={refresh ? async () => { await Promise.all([refresh(), refreshTeam()]); } : undefined}
+        onRefresh={refresh ? async () => { await Promise.all([refresh(), refreshTeam(), refreshMessages()]); } : undefined}
       >
         <ErrorNotice message={problem ?? error ?? teamError} />
+        <TodayEvents events={events} today={today} onOpen={openMessages} describe={countAnswers} />
         {!roster.length ? (
           <View className="items-center rounded-3xl border border-dashed border-line-strong bg-surface px-6 py-12">
             <Text className="text-lg font-bold text-ink">Your roster starts here</Text>
@@ -333,6 +343,7 @@ export function CoachHome() {
           <>
             <CoachTodo entries={roster} today={today} onOpen={openAthlete} />
             <ReleaseCard entries={roster} />
+            <ComingUp events={events} today={today} limit={1} onOpen={openMessages} renderAnswer={(event) => <EventCount>{countAnswers(event)}</EventCount>} />
           </>
         ) : null}
       </Screen>

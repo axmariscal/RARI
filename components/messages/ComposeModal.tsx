@@ -29,7 +29,7 @@ function describeReach(reachable: number, total: number): string {
 
 export function ComposeModal({ visible, announcement, athleteCount, reachableCount, onClose, onSave, onDelete }: Props) {
   const theme = useTheme();
-  const [category, setCategory] = useState<AnnouncementCategory>("practice");
+  const [category, setCategory] = useState<AnnouncementCategory>("general");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [hasEvent, setHasEvent] = useState(false);
@@ -45,7 +45,7 @@ export function ComposeModal({ visible, announcement, athleteCount, reachableCou
   useEffect(() => {
     if (!visible) return;
     const [hours, minutes] = announcement?.event_time?.split(":").map(Number) ?? [];
-    setCategory(announcement?.category ?? "practice");
+    setCategory(announcement?.category ?? "general");
     setTitle(announcement?.title ?? "");
     setBody(announcement?.body ?? "");
     setHasEvent(Boolean(announcement?.event_date || announcement?.location));
@@ -72,6 +72,13 @@ export function ComposeModal({ visible, announcement, athleteCount, reachableCou
     }
   };
 
+  // Everything but general news usually has a date, so ask for it straight away.
+  const chooseCategory = (next: AnnouncementCategory) => {
+    setCategory(next);
+    if (next !== "general") setHasEvent(true);
+    else if (!date) setHasEvent(false);
+  };
+
   const save = () => {
     if (!title.trim()) {
       setError("Add a title so athletes know what this is about.");
@@ -93,7 +100,8 @@ export function ComposeModal({ visible, announcement, athleteCount, reachableCou
       event_date: hasEvent ? date : null,
       event_time: eventTime,
       location: hasEvent ? location.trim() : "",
-      pinned
+      // Events are listed by date instead.
+      pinned: pinned && !(hasEvent && date)
     }, announcement?.id), "Your message wasn’t sent. Try again.");
   };
 
@@ -102,10 +110,10 @@ export function ComposeModal({ visible, announcement, athleteCount, reachableCou
           <ScrollView keyboardShouldPersistTaps="handled" className="grow-0 rounded-t-[32px]" contentContainerClassName="px-6 pb-4 pt-6 md:px-8">
             <Text accessibilityRole="header" className="text-2xl font-bold text-ink">{announcement ? "Edit message" : "Message your team"}</Text>
             <Text className="mt-1 text-sm leading-5 text-muted">
-              {announcement ? "If you change the details, everyone is asked to confirm again." : describeReach(reachableCount, athleteCount)}
+              {announcement ? "If you change the details, everyone is asked to answer again." : describeReach(reachableCount, athleteCount)}
             </Text>
 
-            <View className="mt-5 flex-row gap-2">
+            <View className="mt-5 flex-row flex-wrap gap-2">
               {announcementCategories.map((item) => {
                 const selected = item.value === category;
                 return (
@@ -113,8 +121,8 @@ export function ComposeModal({ visible, announcement, athleteCount, reachableCou
                     key={item.value}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
-                    onPress={() => setCategory(item.value)}
-                    className={`h-11 flex-1 items-center justify-center rounded-xl border ${selected ? "border-accent bg-accent-soft" : "border-line-strong bg-surface"}`}
+                    onPress={() => chooseCategory(item.value)}
+                    className={`h-11 items-center justify-center rounded-full border px-4 ${selected ? "border-accent bg-accent-soft" : "border-line-strong bg-surface"}`}
                   >
                     <Text className={`text-sm font-semibold ${selected ? "text-accent" : "text-ink"}`}>{item.label}</Text>
                   </Pressable>
@@ -150,10 +158,12 @@ export function ComposeModal({ visible, announcement, athleteCount, reachableCou
               </View>
             ) : null}
 
-            <View className="mt-3 min-h-11 flex-row items-center justify-between">
+            {hasEvent && date ? (
+              <Text className="mt-3 text-sm leading-5 text-muted">Athletes can answer “Going” or “Can’t make it”. It shows on Home that day.</Text>
+            ) : <View className="mt-3 min-h-11 flex-row items-center justify-between">
               <Text className="text-base font-semibold text-ink">Pin to the top</Text>
               <Switch value={pinned} onValueChange={setPinned} accessibilityLabel="Pin to the top" trackColor={{ true: theme.primary, false: theme.track }} thumbColor="#FFFFFF" />
-            </View>
+            </View>}
 
             {announcement && !confirmDelete ? (
               <Pressable disabled={busy} accessibilityRole="button" onPress={() => setConfirmDelete(true)} className="mt-3 h-11 justify-center self-start">

@@ -2,8 +2,7 @@ import { useState } from "react";
 import { Text, TextInput } from "react-native";
 import { router } from "expo-router";
 import { AddAthleteModal } from "@/components/roster/AddAthleteModal";
-import { RosterGroup } from "@/components/roster/RosterGroup";
-import { TeamBoard } from "@/components/roster/TeamBoard";
+import { RosterList } from "@/components/roster/RosterList";
 import { useRoster } from "@/components/roster/useRoster";
 import { HeaderButton } from "@/components/ui/HeaderButton";
 import { Screen } from "@/components/ui/Screen";
@@ -20,9 +19,7 @@ export function AthleteList() {
   const [query, setQuery] = useState("");
   const term = query.trim().toLocaleLowerCase();
   const openAthlete = (id: string, date?: string) => router.push({ pathname: "/coach/athletes/athlete/[id]", params: date ? { id, date } : { id } });
-  const matches = roster
-    .filter((entry) => entry.athlete.name.toLocaleLowerCase().includes(term))
-    .sort((a, b) => a.athlete.name.localeCompare(b.athlete.name));
+  const matches = roster.filter((entry) => entry.athlete.name.toLocaleLowerCase().includes(term));
 
   return (
     <>
@@ -47,14 +44,7 @@ export function AthleteList() {
         ) : undefined}
       >
         {matches.length ? (
-          <>
-            {term ? null : (
-              <>
-                <TeamBoard entries={roster} today={toISODate(new Date())} onOpen={openAthlete} />
-              </>
-            )}
-            <RosterGroup title={term ? undefined : "Everyone"} entries={matches} onSelect={({ athlete }) => openAthlete(athlete.id)} />
-          </>
+          <RosterList entries={matches} today={toISODate(new Date())} onOpen={openAthlete} />
         ) : (
           <Text className="mt-6 text-center text-base text-muted">
             {roster.length ? `No athletes match “${query.trim()}”.` : "Tap + to add your first athlete."}

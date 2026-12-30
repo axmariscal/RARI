@@ -2,10 +2,13 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { AnnouncementCard } from "@/components/messages/AnnouncementCard";
 import { ComposeModal } from "@/components/messages/ComposeModal";
+import { EventCount } from "@/components/messages/EventList";
+import { EventSections } from "@/components/messages/EventSections";
 import { ErrorNotice } from "@/components/ui/ErrorNotice";
 import { HeaderButton } from "@/components/ui/HeaderButton";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
+import { describeAnswers } from "@/lib/announcements";
 import { useAppData } from "@/lib/AppContext";
 import { useMessages } from "@/lib/MessagesContext";
 import type { Announcement } from "@/types";
@@ -33,14 +36,19 @@ export function CoachMessages() {
     <>
       <Screen
         title="Messages"
-        subtitle="Updates for your whole team"
-        trailing={<HeaderButton symbol label="+" accessibilityLabel="New message" onPress={() => open()} />}
+        subtitle="Events and updates for your team"
+        trailing={<HeaderButton symbol label="+" accessibilityLabel="New message or event" onPress={() => open()} />}
         onRefresh={refresh}
       >
         <ErrorNotice message={error} />
         {announcements.length ? (
-          <View className="gap-3">
-            {announcements.map((announcement) => {
+          <EventSections
+            announcements={announcements}
+            messagesTitle="To your team"
+            onPress={open}
+            renderAnswer={(event) => <EventCount>{describeAnswers(event, connected)}</EventCount>}
+          >
+            {announcements.filter((item) => item.event_date === null).map((announcement) => {
               const waiting = connected.filter((athlete) => !announcement.confirmedAthleteIds.includes(athlete.id));
               const confirmed = connected.length - waiting.length;
               return (
@@ -59,11 +67,11 @@ export function CoachMessages() {
                 </AnnouncementCard>
               );
             })}
-          </View>
+          </EventSections>
         ) : loading || error ? null : (
           <View className="items-center rounded-3xl border border-dashed border-line-strong bg-surface px-6 py-12">
             <Text className="text-lg font-bold text-ink">No messages yet</Text>
-            <Text className="mb-5 mt-2 max-w-sm text-center text-sm leading-5 text-muted">Send practice changes and race details to everyone at once, and see who has confirmed.</Text>
+            <Text className="mb-5 mt-2 max-w-sm text-center text-sm leading-5 text-muted">Send news to everyone at once, or add practices, races and meet-ups and see who’s going.</Text>
             <PrimaryButton label="Message your team" onPress={() => open()} />
           </View>
         )}

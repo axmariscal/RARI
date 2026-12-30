@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { RunFacts } from "@/components/schedule/RunFacts";
 import { getErrorMessage } from "@/lib/errors";
-import { formatMiles } from "@/lib/mileage";
 import { getRunFacts, PLACE_LABELS } from "@/lib/runFacts";
 import { getEffortLabel } from "@/lib/workout";
 import { useTheme } from "@/theme";
@@ -37,14 +36,9 @@ export function CoachRunCard({ workout, firstName, onReply }: Props) {
   };
 
   return (
-    <View className="mb-3 rounded-3xl border border-line bg-surface p-5">
-      <View className="flex-row items-center justify-between">
-        <Text className="text-base font-bold text-ink">✓ Run complete</Text>
-        <Text className={workout.actual_miles !== null ? "text-xl font-bold text-ink" : "text-sm text-muted"}>
-          {workout.actual_miles !== null ? `${formatMiles(workout.actual_miles)} mi` : "Distance not logged"}
-        </Text>
-      </View>
-      {getRunFacts(workout).length > 1 ? <View className="mt-3"><RunFacts workout={workout} /></View> : null}
+    <View className="mb-4">
+      {workout.actual_miles === null ? <Text className="text-base text-muted">Distance not logged</Text> : null}
+      {getRunFacts(workout).length > 1 ? <View className="mb-1"><RunFacts workout={workout} /></View> : null}
       {workout.place ? <Text className="mt-2 text-base text-ink">{PLACE_LABELS[workout.place]}</Text> : null}
       {workout.effort ? <Text className="mt-2 text-base text-ink">Felt <Text className="font-bold text-accent">{getEffortLabel(workout.effort).toLocaleLowerCase()}</Text> ({workout.effort} of 5)</Text> : null}
       {workout.athlete_note ? <Text className="mt-2 text-base leading-6 text-ink">“{workout.athlete_note}”</Text> : null}

@@ -25,9 +25,13 @@ const samples: ([WorkoutActivityType, number | null, string] | null)[] = [
 
 const sampleMessage: Announcement = {
   id: "preview", category: "practice", title: "Practice moved to Riverside Park", body: "The track is closed. Meet by the north parking lot.",
-  event_date: addDays(toISODate(new Date()), 3), event_time: "07:30", location: "Riverside Park", pinned: false,
-  created_at: new Date().toISOString(), updated_at: new Date().toISOString(), confirmedAthleteIds: []
+  event_date: null, event_time: null, location: "", pinned: false,
+  created_at: new Date().toISOString(), updated_at: new Date().toISOString(), confirmedAthleteIds: [], answers: {}
 };
+
+/** Dated copies of the sample message, answered by nobody yet. */
+const sampleEvents: Announcement[] = ([[0, "meeting", "Team meeting", "18:00", "Clubhouse"], [3, "practice", "Team practice", "07:30", "Riverside Park"], [10, "meetup", "Coffee meet-up", "09:00", "Corner Cafe"], [18, "race", "City Half Marathon", "08:00", "Main Street"]] as const)
+  .map(([days, category, title, time, location]) => ({ ...sampleMessage, id: title, category, title, body: "", event_date: addDays(toISODate(new Date()), days), event_time: time, location }));
 
 function makeWorkouts(): Workout[] {
   const today = toISODate(new Date());
@@ -57,6 +61,7 @@ function makeWorkouts(): Workout[] {
 export default function AthletePreview() {
   const [workouts, setWorkouts] = useState(makeWorkouts);
   const [confirmed, setConfirmed] = useState(false);
+  const [events, setEvents] = useState(sampleEvents);
   const { screen, locked, message } = useLocalSearchParams<{ screen?: string; locked?: string; message?: string }>();
   if (!__DEV__) return <Redirect href="/" />;
 
@@ -87,6 +92,10 @@ export default function AthletePreview() {
       name="Maya Chen"
       message={message && !confirmed ? sampleMessage : undefined}
       onConfirmMessage={async () => setConfirmed(true)}
+      events={events}
+      athleteId="preview"
+      onAnswerEvent={async (id, going) => setEvents((current) => current.map((event) => event.id === id ? { ...event, answers: { preview: going } } : event))}
+      onSeeEvents={() => {}}
       excusedWeeks={[]}
       race={race}
       onSeeProgress={() => router.push("/prototype/today?screen=progress")}
