@@ -22,6 +22,10 @@ export default function AthleteTabs() {
           <NativeTabs.Trigger.Icon sf={{ default: "bubble.left", selected: "bubble.left.fill" }} md="chat_bubble" />
           {unconfirmed.length ? <NativeTabs.Trigger.Badge>{String(unconfirmed.length)}</NativeTabs.Trigger.Badge> : null}
         </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="account">
+          <NativeTabs.Trigger.Label hidden={hideTabLabels}>Account</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon sf={{ default: "person.crop.circle", selected: "person.crop.circle.fill" }} md="account_circle" />
+        </NativeTabs.Trigger>
       </NativeTabs>
     </WorkspaceGate>
   );

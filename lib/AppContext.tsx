@@ -3,18 +3,21 @@ import * as Crypto from "expo-crypto";
 import type { Session } from "@supabase/supabase-js";
 import { AppState } from "react-native";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import type { AccountRole, Athlete, LocalData, LockedWorkout, RunDetails, RunPlace, RunType, Workout, WorkoutActivityType, WorkoutReleaseMode } from "@/types";
-import { addDays, toISODate } from "@/lib/mileage";
+import type { AccountRole, Athlete, LocalData, LockedWorkout, RoutePoint, RunDetails, RunPlace, RunType, Workout, WorkoutActivityType, WorkoutReleaseMode } from "@/types";
+import { addDays, getMonday, toISODate } from "@/lib/mileage";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { uploadCompressedAvatar } from "@/lib/avatarStorage";
 import { getErrorMessage } from "@/lib/errors";
 import { turnOffNotifications } from "@/lib/notifications";
+import { DEMO_ROUTES } from "@/lib/demoRoute";
 import { NO_DETAILS } from "@/lib/runFacts";
 import { NEW_WORKOUT_FIELDS } from "@/lib/workout";
 
 const STORAGE_KEY = "@stride-coach/local-data-v1";
 const DEMO_SEED_VERSION_KEY = "@stride-coach/demo-seed-version";
-const DEMO_SEED_VERSION = "month-v1";
+const DEMO_SEED_VERSION = "weeks-v3";
+/** Changes every day, so there are always fresh runs to answer. */
+const getDemoSeed = () => `${DEMO_SEED_VERSION}:${toISODate(new Date())}`;
 const PENDING_ATHLETE_INVITE_KEY = "@stride-coach/pending-athlete-invite";
 const PENDING_ACCOUNT_ROLE_KEY = "@stride-coach/pending-account-role";
 const ACTIVE_ACCOUNT_ROLE_KEY = "@stride-coach/active-account-role:";
@@ -71,6 +74,7 @@ function normalizeWorkout(workout: {
   duration_seconds?: number | null;
   heart_rate?: number | null;
   place?: string | null;
+  route?: RoutePoint[] | null;
   coach_reply?: string | null;
   coach_replied_at?: string | null;
   release_mode?: string | null;
@@ -97,6 +101,7 @@ function normalizeWorkout(workout: {
     duration_seconds: workout.duration_seconds ?? null,
     heart_rate: workout.heart_rate ?? null,
     place: (workout.place ?? null) as RunPlace | null,
+    route: workout.route ?? null,
     coach_reply: workout.coach_reply ?? "",
     coach_replied_at: workout.coach_replied_at ?? null,
     release_mode: (workout.release_mode ?? null) as WorkoutReleaseMode | null,
@@ -155,14 +160,12 @@ function makeDemoData(): LocalData {
     { id: "demo-3", name: "Elliot Brooks", avatar_url: null },
     { id: "demo-4", name: "Sam Rivera", avatar_url: null }
   ];
-  return { athletes, workouts: makeMonthlyDemoWorkouts(athletes, today) };
+  return { athletes, workouts: makeDemoWorkouts(athletes, today) };
 }
 
-function makeMonthlyDemoWorkouts(athletes: Athlete[], referenceDate: string): Workout[] {
-  const date = new Date(`${referenceDate}T00:00:00`);
-  const year = date.getFullYear();
-  const month = date.getMonth();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
+function makeDemoWorkouts(athletes: Athlete[], referenceDate: string): Workout[] {
+  // Always the last six weeks and the rest of this one, so the demo looks alive on any day.
+  const start = addDays(getMonday(referenceDate), -42);
   const schedules = [
     { weekdays: [0, 2, 4, 6], miles: [4, 5, 4, 8] },
     { weekdays: [1, 3, 5], miles: [3, 5, 7] },
@@ -176,13 +179,11 @@ function makeMonthlyDemoWorkouts(athletes: Athlete[], referenceDate: string): Wo
     const notes = schedule.weekdays.length === 3
       ? ["Easy conversational run.", "Steady aerobic run.", "Long run · build gradually and keep the effort relaxed."]
       : ["Easy conversational run.", "Steady aerobic run.", "Recovery pace; keep it comfortable.", "Long run · build gradually and keep the effort relaxed."];
-    for (let day = 1; day <= daysInMonth; day += 1) {
-      const workoutDate = new Date(year, month, day);
-      const weekday = (workoutDate.getDay() + 6) % 7;
-      const workoutIndex = schedule.weekdays.indexOf(weekday);
+    for (let day = 0; day < 49; day += 1) {
+      const workoutIndex = schedule.weekdays.indexOf(day % 7);
       if (workoutIndex === -1) continue;
 
-      const isoDate = toISODate(workoutDate);
+      const isoDate = addDays(start, day);
       // Leave the second athlete's recent runs unlogged so the demo shows both states.
       const completed = isoDate < referenceDate && !(athleteIndex === 1 && isoDate >= addDays(referenceDate, -7));
       workouts.push({
@@ -199,16 +200,25 @@ function makeMonthlyDemoWorkouts(athletes: Athlete[], referenceDate: string): Wo
     }
   });
 
-  // How each athlete's latest run went, so the demo coach has something to answer.
-  const feedback = [
-    { effort: 2, athlete_note: "Kept it slow like you said. Felt great.", duration_seconds: 2280, heart_rate: 138, place: "outside" },
-    null,
-    { effort: 4, athlete_note: "Calf was tight the whole way.", duration_seconds: 1695, place: "treadmill" },
-    { effort: 3, athlete_note: "" }
+  // How each athlete's latest runs went, newest first, so the demo coach has something to answer.
+  const easy: Partial<Workout> = { run_type: "easy", notes: "Easy conversational run.", planned_miles: 4, place: "outside" };
+  const feedback: Partial<Workout>[][] = [
+    [
+      { run_type: "long", planned_miles: 9, actual_miles: 8.9, effort: 4, athlete_note: "Felt strong, so I let it go a little.", duration_seconds: 3270, heart_rate: 177, place: "outside", route: DEMO_ROUTES.whole },
+      { ...easy, actual_miles: 4.1, effort: 2, athlete_note: "Kept it slow like you said. Felt great.", duration_seconds: 2337, heart_rate: 138, route: DEMO_ROUTES.north }
+    ],
+    [],
+    [
+      { ...easy, actual_miles: 4, effort: 4, athlete_note: "Calf was tight the whole way.", duration_seconds: 2260, heart_rate: 152, route: DEMO_ROUTES.south },
+      { ...easy, actual_miles: 4.1, effort: 2, athlete_note: "New loop today. Loved the hills.", duration_seconds: 2255, heart_rate: 141, route: DEMO_ROUTES.north }
+    ],
+    [{ effort: 3, athlete_note: "" }]
   ];
   athletes.forEach((athlete, index) => {
-    const latest = workouts.filter((workout) => workout.athlete_id === athlete.id && workout.completed_at).pop();
-    if (latest && feedback[index]) Object.assign(latest, feedback[index]);
+    const finished = workouts.filter((workout) => workout.athlete_id === athlete.id && workout.completed_at).reverse();
+    feedback[index]?.forEach((details, position) => {
+      if (finished[position]) Object.assign(finished[position], details);
+    });
   });
   return workouts;
 }
@@ -218,7 +228,7 @@ async function loadDemoData(): Promise<LocalData> {
   if (!raw) {
     const seed = makeDemoData();
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
-    await AsyncStorage.setItem(DEMO_SEED_VERSION_KEY, DEMO_SEED_VERSION);
+    await AsyncStorage.setItem(DEMO_SEED_VERSION_KEY, getDemoSeed());
     return seed;
   }
 
@@ -237,20 +247,26 @@ async function loadDemoData(): Promise<LocalData> {
   const data = parsed as LocalData;
   data.workouts = data.workouts.map((workout) => normalizeWorkout(workout));
   const seedVersion = await AsyncStorage.getItem(DEMO_SEED_VERSION_KEY);
-  if (seedVersion === DEMO_SEED_VERSION) return data;
+  if (seedVersion === getDemoSeed()) return data;
 
-  const existingWorkoutDates = new Set(data.workouts.map((workout) => `${workout.athlete_id}:${workout.date}`));
-  const missingWorkouts = makeMonthlyDemoWorkouts(data.athletes, toISODate(new Date()))
-    .filter((workout) => !existingWorkoutDates.has(`${workout.athlete_id}:${workout.date}`));
-  const updatedData = { ...data, workouts: [...data.workouts, ...missingWorkouts] };
+  // A new day, or new samples: replace the sample runs and keep what was added by hand.
+  const own = data.workouts.filter((workout) => !workout.id.startsWith("demo-"));
+  const ownDates = new Set(own.map((workout) => `${workout.athlete_id}:${workout.date}`));
+  const samples = makeDemoWorkouts(data.athletes.filter((athlete) => athlete.id.startsWith("demo-")), toISODate(new Date()))
+    .filter((workout) => !ownDates.has(`${workout.athlete_id}:${workout.date}`));
+  const updatedData = { ...data, workouts: [...own, ...samples] };
   await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updatedData));
-  await AsyncStorage.setItem(DEMO_SEED_VERSION_KEY, DEMO_SEED_VERSION);
+  await AsyncStorage.setItem(DEMO_SEED_VERSION_KEY, getDemoSeed());
   return updatedData;
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [workouts, setWorkouts] = useState<Workout[]>([]);
+  const latestWorkouts = useRef(workouts);
+  useEffect(() => {
+    latestWorkouts.current = workouts;
+  }, [workouts]);
   const [athleteProfile, setAthleteProfile] = useState<Athlete | null>(null);
   const [athleteWorkouts, setAthleteWorkouts] = useState<Workout[]>([]);
   const [lockedWorkouts, setLockedWorkouts] = useState<LockedWorkout[]>([]);
@@ -704,12 +720,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setWorkouts((current) => current.map((item) => item.id === workoutId ? saved : item));
       return;
     }
-    const next = workouts.map((item) => item.id === workoutId
+    // Two quick replies must build on each other, not both on what was last drawn.
+    const next = latestWorkouts.current.map((item) => item.id === workoutId
       ? { ...item, coach_reply: reply, coach_replied_at: reply ? new Date().toISOString() : null }
       : item);
-    await persistDemo(athletes, next);
+    latestWorkouts.current = next;
     setWorkouts(next);
-  }, [athletes, persistDemo, session, workouts]);
+    await persistDemo(athletes, next);
+  }, [athletes, persistDemo, session]);
 
   const releaseWorkouts = useCallback(async (workoutIds: string[]) => {
     const released = { release_mode: "immediate" as const, release_time: null };

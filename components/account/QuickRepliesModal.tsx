@@ -25,7 +25,7 @@ export function QuickRepliesModal({ visible, replies, onClose, onSave }: Props) 
 
   useEffect(() => {
     if (!visible) return;
-    setDraft({ good: getReplies("good", replies), hard: getReplies("hard", replies), concern: getReplies("concern", replies) });
+    setDraft({ good: getReplies("good", replies), hard: getReplies("hard", replies), concern: getReplies("concern", replies), missed: getReplies("missed", replies) });
     setError(null);
     // Only when the sheet opens, so a refresh can't replace what's being typed.
   }, [visible]);

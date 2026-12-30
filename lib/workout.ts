@@ -9,6 +9,7 @@ export const NEW_WORKOUT_FIELDS = {
   duration_seconds: null,
   heart_rate: null,
   place: null,
+  route: null,
   coach_reply: "",
   coach_replied_at: null,
   release_mode: null,

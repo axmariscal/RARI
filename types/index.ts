@@ -8,6 +8,8 @@ export interface Athlete {
 
 export type WorkoutActivityType = "run" | "rest" | "cross_training";
 
+/** Latitude and longitude. */
+export type RoutePoint = [number, number];
 export type RunPlace = "outside" | "treadmill" | "track";
 export type RunDetails = Pick<Workout, "duration_seconds" | "heart_rate" | "place">;
 export type RunType = "easy" | "workout" | "long";
@@ -30,6 +32,8 @@ export interface Workout {
   /** Average beats per minute. */
   heart_rate: number | null;
   place: RunPlace | null;
+  /** Where it went. Only demo runs have one until watches are connected. */
+  route: RoutePoint[] | null;
   coach_reply: string;
   coach_replied_at: string | null;
   /** When the athlete can see this workout. Null follows the coach's setting. */
@@ -43,7 +47,7 @@ export type ReleaseMode = WorkoutReleaseMode | "weekly";
 export type ReleasePreview = "type" | "exists" | "nothing";
 
 /** How a finished run seems to have gone, which decides the replies on offer. */
-export type ReplyMood = "good" | "hard" | "concern";
+export type ReplyMood = "good" | "hard" | "concern" | "missed";
 export type QuickReplies = Record<ReplyMood, string[]>;
 
 export interface CoachSettings {

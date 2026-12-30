@@ -60,7 +60,7 @@ export function CardButton({ tone, label, accessibilityLabel, disabled = false, 
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
       onPress={onPress}
-      className={`h-12 items-center justify-center rounded-full px-5 active:opacity-70 ${quiet ? "" : tone === "paper" ? "bg-control" : "bg-surface"} ${disabled ? "opacity-60" : ""}`}
+      className={`h-12 items-center justify-center rounded-full px-3 active:opacity-70 ${quiet ? "" : tone === "paper" ? "bg-control" : "bg-surface"} ${disabled ? "opacity-60" : ""}`}
     >
       <Text numberOfLines={1} maxFontSizeMultiplier={MAX_SCALE} className={`text-base font-bold ${TONES[tone].ink}`}>{label}</Text>
     </Pressable>

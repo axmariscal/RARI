@@ -2,8 +2,6 @@ import { useEffect } from "react";
 import { router } from "expo-router";
 import { AthleteToday } from "@/components/athlete/AthleteToday";
 import { ReportCard } from "@/components/athlete/ReportCard";
-import { AccountButton } from "@/components/account/AccountButton";
-import { AthleteAvatar } from "@/components/roster/AthleteAvatar";
 import { useAppData } from "@/lib/AppContext";
 import { useMessages } from "@/lib/MessagesContext";
 import { useTeam } from "@/lib/TeamContext";
@@ -34,7 +32,6 @@ export default function Today() {
       error={error ?? teamError}
       message={unconfirmed[0]}
       onConfirmMessage={confirm}
-      account={athleteProfile ? <AccountButton avatar={<AthleteAvatar athlete={athleteProfile} className="h-11 w-11" textClassName="text-base" />} onPress={() => router.push("/athlete/today/account")} /> : undefined}
       footer={<ReportCard report={reports[0]} onSend={sendReport} onResolve={resolveReport} />}
       onSeeProgress={() => router.push("/athlete/today/progress")}
       onRefresh={async () => { await Promise.all([refresh?.(), refreshMessages(), refreshTeam()]); }}

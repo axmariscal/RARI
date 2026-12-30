@@ -54,7 +54,8 @@ export function getCoachCards<Entry extends CardEntry>(entries: Entry[], today: 
       if (workout.date < addDays(today, -FRESH_DAYS) && !workout.athlete_note && getReplyMood(workout) !== "concern") return;
       const mood = getReplyMood(workout, report !== undefined);
       const highlight = entry.win?.workout?.id === workout.id ? entry.win.label : null;
-      add(mood === "concern" ? 150 : workout.athlete_note ? 140 : 130, { key: `run:${workout.id}`, kind: "run", entry, workout, mood, highlight });
+      // Judged by the run alone: answering an injury mustn't push that athlete's runs in front of the next athlete.
+      add(getReplyMood(workout) === "concern" ? 150 : workout.athlete_note ? 140 : 130, { key: `run:${workout.id}`, kind: "run", entry, workout, mood, highlight });
     });
   });
 

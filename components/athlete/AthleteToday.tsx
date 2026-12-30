@@ -38,8 +38,6 @@ interface Props {
   /** The newest team message the athlete hasn't confirmed. */
   message?: Announcement;
   onConfirmMessage: (id: string) => Promise<void>;
-  /** The athlete's photo, which opens their account. */
-  account?: ReactNode;
   /** Shown under the cards. */
   footer?: ReactNode;
   onSeeProgress: () => void;
@@ -71,7 +69,7 @@ function describeDay(workout: Workout | undefined, locked: LockedWorkout | undef
   return { tone, value: workout.planned_miles !== null ? `${formatMiles(workout.planned_miles)} mi` : undefined, title: getWorkoutTitle(workout), text: text ?? "" };
 }
 
-export function AthleteToday({ name, workouts, locked, excusedWeeks, race, error, message, onConfirmMessage, account, footer, onSeeProgress, onRefresh, onUpdateCompletion, onSaveFeedback }: Props) {
+export function AthleteToday({ name, workouts, locked, excusedWeeks, race, error, message, onConfirmMessage, footer, onSeeProgress, onRefresh, onUpdateCompletion, onSaveFeedback }: Props) {
   const { today, longDate, workout, lockedDay, workoutByDate, completed, planned } = useSchedule(workouts, { locked });
   // Null follows the day: today's run first, then tomorrow once the run is done and rated.
   const [chosen, setChosen] = useState<string | null>(null);
@@ -305,7 +303,7 @@ export function AthleteToday({ name, workouts, locked, excusedWeeks, race, error
 
   return (
     <>
-      <Screen title={getGreeting(name, new Date().getHours(), done)} subtitle={longDate} trailing={account} onRefresh={onRefresh}>
+      <Screen title={getGreeting(name, new Date().getHours(), done)} subtitle={longDate} onRefresh={onRefresh}>
         <ErrorNotice message={problem ?? error} />
         <CardStack cards={cards} openKey={openKey} onOpen={open} />
         {footer}

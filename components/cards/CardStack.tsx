@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, { FadeOutRight, useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { SwipeToReply, type SwipeActions } from "@/components/cards/SwipeToReply";
 import { TONES, type CardTone } from "@/components/cards/tones";
@@ -10,6 +10,8 @@ const PEEK = 52;
 const GAP = 12;
 const DECK_PEEK = 12;
 const DECK_SCALE = 0.94;
+// Browsers keep an unseen copy of a leaving card on top for a while, which would catch the next swipe.
+const LEAVING = Platform.OS === "web" ? undefined : FadeOutRight.duration(200);
 const BASE_LAYER = 100;
 const SETTLE = { damping: 20, stiffness: 190, mass: 0.9 };
 /** More than this stops being a glance. */
@@ -22,6 +24,8 @@ export interface StackCard {
   label: string;
   /** Top right. */
   value?: string;
+  /** Puts the value in orange, for someone who may need care. */
+  alert?: boolean;
   front: (flip: () => void) => ReactNode;
   back?: ReactNode;
   /** Lets the open card be swiped away with a reply. */
@@ -51,6 +55,15 @@ export function CardStack({ cards, openKey, onOpen, edges: hasEdges = true, card
 
   const open = cards.find((card) => card.key === openKey) ?? cards[0];
   const [next, ...rest] = cards.filter((card) => card !== open);
+  // The next card can be swiped as soon as this one is let go, without waiting for it to fly off.
+  const [leavingKey, setLeavingKey] = useState<string | null>(null);
+  const isLeaving = leavingKey === open.key && next !== undefined;
+  const hasLeft = leavingKey !== null && !cards.some((card) => card.key === leavingKey);
+  useEffect(() => {
+    // Once it's gone, forget it, in case it comes back unanswered.
+    if (hasLeft) setLeavingKey(null);
+  }, [hasLeft]);
+
   const edges = (next && hasEdges ? [next, ...rest] : []).slice(0, MAX_CARDS - 1);
   const getTop = (index: number) => height + GAP + index * peek;
 
@@ -88,7 +101,7 @@ export function CardStack({ cards, openKey, onOpen, edges: hasEdges = true, card
         />
       ))}
       {(next ? [next, open] : [open]).map((card) => (
-        <Card key={card.key} card={card} isOpen={card === open} riseFrom={card === open && hasEdges ? riseFrom : null} isDeck={!hasEdges} layer={layers.current.get(card.key) ?? BASE_LAYER} height={height} peek={peek} />
+        <Card key={card.key} card={card} isOpen={card === open || isLeaving} isLeaving={card === open && isLeaving} onLeave={() => setLeavingKey(card.key)} riseFrom={card === open && hasEdges ? riseFrom : null} isDeck={!hasEdges} layer={layers.current.get(card.key) ?? BASE_LAYER} height={height} peek={peek} />
       ))}
     </View>
   );
@@ -99,7 +112,11 @@ function CardHeader({ card }: { card: StackCard }) {
   return (
     <>
       <Text numberOfLines={1} maxFontSizeMultiplier={1.5} className={`min-w-0 flex-1 text-base font-bold ${ink}`}>{card.label}</Text>
-      {card.value ? <Text numberOfLines={1} maxFontSizeMultiplier={1.5} className={`max-w-[55%] text-base font-bold ${ink}`}>{card.value}</Text> : null}
+      {card.value ? (
+        <View className={`max-w-[55%] ${card.alert ? "-mr-1 rounded-full bg-warm px-3 py-1" : ""}`}>
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.5} className={`text-base font-bold ${card.alert ? "text-warm-ink" : ink}`}>{card.value}</Text>
+        </View>
+      ) : null}
     </>
   );
 }
@@ -138,6 +155,9 @@ interface CardProps {
   card: StackCard;
   /** False for the card lying ready behind the open one. */
   isOpen: boolean;
+  /** Flying off after a reply, so touches belong to the card underneath. */
+  isLeaving: boolean;
+  onLeave: () => void;
   /** Where its edge was, if it should slide up from there. */
   riseFrom: number | null;
   /** Waits slightly smaller and lower, so its bottom edge shows. */
@@ -147,7 +167,7 @@ interface CardProps {
   peek: number;
 }
 
-function Card({ card, isOpen, riseFrom, isDeck, layer, height, peek }: CardProps) {
+function Card({ card, isOpen, isLeaving, onLeave, riseFrom, isDeck, layer, height, peek }: CardProps) {
   const [flipped, setFlipped] = useState(false);
   const showsBack = flipped && isOpen;
   const waits = isDeck && !isOpen;
@@ -177,9 +197,9 @@ function Card({ card, isOpen, riseFrom, isDeck, layer, height, peek }: CardProps
 
   return (
     // Leaving and moving are separate layers, because both change where the card is.
-    <Animated.View exiting={FadeOutRight.duration(260)} pointerEvents={isOpen ? "box-none" : "none"} accessibilityElementsHidden={!isOpen} importantForAccessibility={isOpen ? "auto" : "no-hide-descendants"} style={[styles.card, { height, zIndex: layer }]}>
+    <Animated.View exiting={LEAVING} pointerEvents={isOpen && !isLeaving ? "box-none" : "none"} accessibilityElementsHidden={!isOpen} importantForAccessibility={isOpen ? "auto" : "no-hide-descendants"} style={[styles.card, { height, zIndex: layer }]}>
       <Animated.View style={[styles.card, { height }, position]}>
-        <SwipeToReply tone={card.tone} swipe={card.swipe} enabled={isOpen && !showsBack}>
+        <SwipeToReply tone={card.tone} swipe={card.swipe} enabled={isOpen && !showsBack} onLeave={onLeave}>
           <Animated.View style={[styles.face, front]} pointerEvents={showsBack ? "none" : "auto"} accessibilityElementsHidden={showsBack} importantForAccessibility={showsBack ? "no-hide-descendants" : "auto"}>
             <View className={`flex-1 rounded-[28px] border px-5 pb-5 ${box}`}>
               <View className="flex-row items-center gap-3" style={{ height: peek }}><CardHeader card={card} /></View>

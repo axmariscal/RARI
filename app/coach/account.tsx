@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Pressable, Text } from "react-native";
-import { router } from "expo-router";
 import { AccountScreen } from "@/components/account/AccountScreen";
 import { ReleaseSettingsModal } from "@/components/account/ReleaseSettingsModal";
 import { QuickRepliesModal } from "@/components/account/QuickRepliesModal";
@@ -15,7 +14,7 @@ export default function CoachAccount() {
   const [editingRelease, setEditingRelease] = useState(false);
   const [editingReplies, setEditingReplies] = useState(false);
   return (
-    <AccountScreen name="Coach" detail={demoMode ? "Demo mode. Changes stay on this device." : session?.user.email} otherRole="athlete" onBack={() => (router.canGoBack() ? router.back() : router.replace("/coach/home"))}>
+    <AccountScreen name="Coach" detail={demoMode ? "Demo mode. Changes stay on this device." : session?.user.email} otherRole="athlete">
       <Pressable accessibilityRole="button" onPress={() => setEditingRelease(true)} className="mt-4 min-h-14 justify-center rounded-2xl border border-line bg-surface px-5 py-3 active:opacity-80">
         <Text className="font-semibold text-ink">When athletes see workouts</Text>
         <Text className="mt-0.5 text-sm text-muted">{describeSettings(settings)}</Text>

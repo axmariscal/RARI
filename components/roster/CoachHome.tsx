@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Platform, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { router } from "expo-router";
 import { CardButton, CardLink, CardScroll, CardText, CardTitle, isLong } from "@/components/cards/CardParts";
+import { RouteMap } from "@/components/cards/RouteMap";
 import { CardStack, type StackCard } from "@/components/cards/CardStack";
 import type { SwipeActions } from "@/components/cards/SwipeToReply";
 import { TONES, type CardTone } from "@/components/cards/tones";
 import { NoteModal } from "@/components/athlete/NoteModal";
-import { AccountButton } from "@/components/account/AccountButton";
 import { AddAthleteModal } from "@/components/roster/AddAthleteModal";
 import { CoachTodo } from "@/components/roster/CoachTodo";
 import { ReleaseCard } from "@/components/roster/ReleaseCard";
@@ -23,11 +23,11 @@ import { getCoachCards, getPutOffKey, type CoachCard } from "@/lib/coachCards";
 import { getErrorMessage } from "@/lib/errors";
 import { celebrate, tick } from "@/lib/haptics";
 import { formatMiles, fromISODate, getMonday, toISODate } from "@/lib/mileage";
-import { getReplies } from "@/lib/replies";
+import { AWAY_REPLIES, getReplies } from "@/lib/replies";
 import { getRunFacts, PLACE_LABELS } from "@/lib/runFacts";
 import { getReportLabel } from "@/lib/roster";
 import { useTeam } from "@/lib/TeamContext";
-import type { Workout } from "@/types";
+import type { ReplyMood, Workout } from "@/types";
 import { getCompletedMiles, getEffortLabel, getWorkoutTitle } from "@/lib/workout";
 
 interface Choice {
@@ -35,21 +35,29 @@ interface Choice {
   onPress: () => void;
 }
 
+/** Every card is plum. Only the label of someone who may need care is orange. */
+const tone: CardTone = "plum";
+const CARD_HEIGHT = 376;
+const MAP_HEIGHT = 116;
+/** Less than the map itself, because it also uses room that other cards leave empty. */
+const ROOM_FOR_MAP = 80;
+
 interface CardContent {
-  /** Orange means someone may need care. Everything else is plum, so orange always means that. */
-  tone: CardTone;
   label: string;
   value?: string;
+  /** Someone may need care. */
+  alert?: boolean;
   title: string;
   text?: string;
   /** The run whose measurements to show. */
   facts?: Workout;
-  /** Up to two, most likely first. */
+  /** The swipe replies again, for clicking on a computer. */
+  quick: Choice[];
   choices: Choice[];
   /** The way out without answering. */
   leave: Choice;
-  more?: Choice;
-  swipe?: SwipeActions;
+  more: Choice;
+  swipe: SwipeActions;
 }
 
 /** Something sent to an athlete, kept so it can be taken back. */
@@ -70,6 +78,9 @@ function getFirstName(entry: RosterEntry): string {
 export function CoachHome() {
   const { error, createAthlete, refresh, replyToRun } = useAppData();
   const { error: teamError, refresh: refreshTeam, settings, acknowledgeReport, replyToReport, setWeekExcused } = useTeam();
+  const { width } = useWindowDimensions();
+  // On a computer people click as much as they swipe, so every reply gets a button.
+  const showsAllReplies = Platform.OS === "web" && width >= 640;
   const roster = useRoster();
   const today = toISODate(new Date());
   const [putOffKeys, putOff, bringBack] = usePutOff(today);
@@ -148,13 +159,14 @@ export function CoachHome() {
     }
   });
 
-  /** For cards that deserve words rather than a quick reply. */
-  const messageOnly = (message: Omit<Sent, "reply">): SwipeActions => ({
-    replies: [],
-    onReply: () => undefined,
-    onMessage: () => setWriting(message),
-    isWriting: writing?.key === message.key
-  });
+  const repliesFor = (mood: ReplyMood) => getReplies(mood, settings.quick_replies);
+  /** Every card answers the same way: right for one of three replies, left to write. */
+  const getAnswers = (message: Omit<Sent, "reply">, replies: string[]) => {
+    const onReply = (reply: string) => swipeReply({ ...message, reply });
+    const write = () => setWriting(message);
+    const swipe: SwipeActions = { replies, onReply, onMessage: write, isWriting: writing?.key === message.key };
+    return { swipe, more: { label: "Message", onPress: write }, quick: replies.map((reply) => ({ label: reply, onPress: () => onReply(reply) })) };
+  };
 
   const describe = (card: CoachCard<RosterEntry>): CardContent => {
     const { entry } = card;
@@ -165,8 +177,8 @@ export function CoachHome() {
       const about = report.note ? `“${report.note}”` : `${firstName} is ${getReportLabel(report.kind).toLocaleLowerCase()}`;
       const message = { key: card.key, name: firstName, about, send: (text: string) => replyToReport(report.id, text) };
       return {
-        tone: "warm",
         label: firstName,
+        alert: true,
         value: getReportLabel(report.kind),
         title: about,
         text: `Since ${new Date(report.created_at).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}`,
@@ -181,9 +193,8 @@ export function CoachHome() {
           { label: "I’ve seen this", onPress: () => void answer(() => acknowledgeReport(report.id)) }
         ],
         leave: later(card),
-        more: { label: "Message", onPress: () => setWriting(message) },
-        // Never praised away: an injury deserves an answer.
-        swipe: messageOnly(message)
+        // Caring words only: nobody hurt is told "Nice work".
+        ...getAnswers(message, report.kind === "away" ? AWAY_REPLIES : repliesFor("concern"))
       };
     }
     if (card.kind === "missed") {
@@ -202,7 +213,6 @@ export function CoachHome() {
         }
       };
       return {
-        tone: "plum",
         label: firstName,
         value: `${card.dates.length} missed`,
         title: about,
@@ -218,50 +228,55 @@ export function CoachHome() {
           }
         ],
         leave: notToday(card),
-        more: { label: "Message", onPress: () => setWriting(message) },
-        swipe: messageOnly(message)
+        ...getAnswers(message, repliesFor("missed"))
       };
     }
 
     const { workout, mood, highlight } = card;
+    const day = workout.date === today ? "Today" : fromISODate(workout.date).toLocaleDateString(undefined, { weekday: "long" });
     const run = `${getWorkoutTitle(workout)}, ${formatMiles(getCompletedMiles(workout))} mi`;
     const felt = workout.effort ? `Felt ${getEffortLabel(workout.effort).toLocaleLowerCase()}` : null;
-    const replies = getReplies(mood, settings.quick_replies);
     const about = workout.athlete_note ? `“${workout.athlete_note}”` : run;
     const message = { key: card.key, name: firstName, about, send: (text: string) => replyToRun(workout.id, text) };
+    const answers = getAnswers(message, repliesFor(mood));
     return {
-      tone: mood === "concern" ? "warm" : "plum",
       label: firstName,
-      value: workout.date === today ? "Today" : fromISODate(workout.date).toLocaleDateString(undefined, { weekday: "long" }),
+      alert: mood === "concern",
+      value: mood === "concern" ? "Check in" : day,
       title: about,
       facts: workout,
       // The measurements already say how far it was.
-      text: [workout.athlete_note && getRunFacts(workout).length < 2 ? run : null, felt, workout.place ? PLACE_LABELS[workout.place] : null, mood === "concern" ? null : highlight].filter(Boolean).join(" · ") || undefined,
-      choices: [{ label: replies[1], onPress: () => swipeReply({ ...message, reply: replies[1] }) }],
+      text: [mood === "concern" ? day : null, workout.athlete_note && getRunFacts(workout).length < 2 ? run : null, felt, workout.place ? PLACE_LABELS[workout.place] : null, mood === "concern" ? null : highlight].filter(Boolean).join(" · ") || undefined,
+      choices: showsAllReplies ? [] : [answers.quick[1]],
       leave: later(card),
-      more: { label: "Message", onPress: () => setWriting(message) },
-      swipe: { ...messageOnly(message), replies, onReply: (text) => swipeReply({ ...message, reply: text }) }
+      ...answers
     };
   };
 
   const stack: StackCard[] = cards.map((card) => {
-    const { tone, label, value, title, text, facts, choices, leave, more, swipe } = describe(card);
+    const { label, value, alert, title, text, facts, quick, choices, leave, more, swipe } = describe(card);
     return {
       key: card.key,
       tone,
       label,
       value,
+      alert,
       swipe,
       back: isLong(title) ? <CardScroll tone={tone}>{title}</CardScroll> : undefined,
       front: (flip) => (
         <>
-          <CardTitle tone={tone} lines={isLong(title) ? 2 : 3}>{title}</CardTitle>
+          {facts?.route ? <View style={{ height: MAP_HEIGHT }} className="mb-1"><RouteMap route={facts.route} /></View> : null}
+          <CardTitle tone={tone} lines={isLong(title) || facts?.route ? 2 : 3}>{title}</CardTitle>
           {isLong(title) ? <CardLink tone={tone} label="Read it all" onPress={flip} /> : text ? <CardText tone={tone} lines={2}>{text}</CardText> : null}
           {facts ? <View className="mt-4"><RunFacts workout={facts} ink={TONES[tone].ink} /></View> : null}
           <View className="-mb-3 mt-auto gap-2">
-            {choices.map((choice) => <CardButton key={choice.label} tone={tone} label={choice.label} disabled={saving} onPress={choice.onPress} />)}
+            {(showsAllReplies ? [quick, choices] : choices.map((choice) => [choice])).filter((row) => row.length).map((row, index) => (
+              <View key={index} className="flex-row gap-2">
+                {row.map((choice, position) => <View key={position} className="flex-1"><CardButton tone={tone} label={choice.label} disabled={saving} onPress={choice.onPress} /></View>)}
+              </View>
+            ))}
             <View className="flex-row">
-              {more ? <View className="flex-1"><CardButton quiet tone={tone} label={more.label} disabled={saving} onPress={more.onPress} /></View> : null}
+              <View className="flex-1"><CardButton quiet tone={tone} label={more.label} disabled={saving} onPress={more.onPress} /></View>
               <View className="flex-1"><CardButton quiet tone={tone} label={leave.label} disabled={saving} onPress={leave.onPress} /></View>
             </View>
           </View>
@@ -270,6 +285,9 @@ export function CoachHome() {
     };
   });
 
+  // Every card is as tall as the tallest, so the page doesn't jump between them.
+  const hasMap = cards.some((card) => card.kind === "run" && card.workout.route);
+  const cardHeight = CARD_HEIGHT + (hasMap ? ROOM_FOR_MAP : 0);
   const openCard = stack.find((card) => card.key === chosen) ?? stack[0];
 
   const progress = getTodayProgress(roster.map((entry) => ({ name: entry.athlete.name, workouts: entry.workouts })), today);
@@ -281,7 +299,6 @@ export function CoachHome() {
       <Screen
         title={title}
         subtitle={roster.length ? hasRun : undefined}
-        trailing={<AccountButton onPress={() => router.push("/coach/home/account")} />}
         onRefresh={refresh ? async () => { await Promise.all([refresh(), refreshTeam()]); } : undefined}
       >
         <ErrorNotice message={problem ?? error ?? teamError} />
@@ -293,8 +310,8 @@ export function CoachHome() {
           </View>
         ) : stack.length ? (
           <>
-            <CardStack cards={stack} openKey={openCard.key} onOpen={setChosen} edges={false} cardHeight={376} />
-            {openCard?.swipe && !sent ? <Text className="mt-3 text-center text-sm text-muted">{openCard.swipe.replies.length ? "Swipe right to reply, left to message" : "Swipe left to message"}</Text> : null}
+            <CardStack cards={stack} openKey={openCard.key} onOpen={setChosen} edges={false} cardHeight={cardHeight} />
+            {sent ? null : <Text className="mt-3 text-center text-sm text-muted">Swipe right to reply, left to message</Text>}
           </>
         ) : (
           <View className="items-center rounded-[28px] border border-line bg-surface px-6 py-10">
