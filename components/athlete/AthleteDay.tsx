@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { AccessibilityInfo } from "react-native";
 import { LockedDay } from "@/components/athlete/LockedDay";
 import type { SaveFeedback } from "@/components/athlete/RunFeedback";
 import { ShowWorkout } from "@/components/athlete/ShowWorkout";
-import { RunLogCard, type WeekProgress } from "@/components/athlete/RunLogCard";
+import { RunLogCard } from "@/components/athlete/RunLogCard";
 import { WorkoutSummary } from "@/components/schedule/WorkoutSummary";
 import { ErrorNotice } from "@/components/ui/ErrorNotice";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
@@ -11,10 +11,10 @@ import { LogRunModal } from "@/components/workout/LogRunModal";
 import { formatMiles } from "@/lib/mileage";
 import { describeRestDay, getRunHighlight } from "@/lib/progress";
 import { hasWorkoutPlan } from "@/lib/workout";
-import type { LockedWorkout, Workout } from "@/types";
+import type { LockedWorkout, RunDetails, Workout } from "@/types";
 import { getErrorMessage } from "@/lib/errors";
 
-export type UpdateCompletion = (workoutId: string, completed: boolean, actualMiles: number | null) => Promise<void>;
+export type UpdateCompletion = (workoutId: string, completed: boolean, actualMiles: number | null, details?: RunDetails) => Promise<void>;
 
 interface Props {
   date: string;
@@ -26,16 +26,12 @@ interface Props {
   workouts: Workout[];
   lockedDates: string[];
   milesThisWeek: number;
-  /** Shows how far along the week is once the run is done. */
-  week?: WeekProgress;
-  /** Shown under a finished run. */
-  afterRun?: ReactNode;
   onUpdateCompletion: UpdateCompletion;
   onSaveFeedback: SaveFeedback;
 }
 
 /** The athlete's view of one day, including logging the run. */
-export function AthleteDay({ date, today, workout, locked, workouts, lockedDates, milesThisWeek, week, afterRun, onUpdateCompletion, onSaveFeedback }: Props) {
+export function AthleteDay({ date, today, workout, locked, workouts, lockedDates, milesThisWeek, onUpdateCompletion, onSaveFeedback }: Props) {
   const [editingLog, setEditingLog] = useState(false);
   const [saving, setSaving] = useState(false);
   const [finishedId, setFinishedId] = useState<string | null>(null);
@@ -71,7 +67,6 @@ export function AthleteDay({ date, today, workout, locked, workouts, lockedDates
           workout={workout}
           saving={saving}
           justFinished={finishedId === workout.id}
-          week={week}
           highlight={getRunHighlight(workout, workouts, lockedDates)}
           onChangeMiles={(miles) => void update(workout, true, miles)}
           onEdit={() => setEditingLog(true)}
@@ -79,7 +74,6 @@ export function AthleteDay({ date, today, workout, locked, workouts, lockedDates
           onSaveFeedback={onSaveFeedback}
         />
       ) : null}
-      {workout?.completed_at ? afterRun : null}
       {workout?.completed_at
         ? hasWorkoutPlan(workout) ? <ShowWorkout key={workout.id} workout={workout} /> : null
         : locked && !workout ? <LockedDay locked={locked} /> : <WorkoutSummary
@@ -99,7 +93,7 @@ export function AthleteDay({ date, today, workout, locked, workouts, lockedDates
           visible={editingLog}
           workout={workout}
           onClose={() => setEditingLog(false)}
-          onSave={(completed, actualMiles) => onUpdateCompletion(workout.id, completed, actualMiles)}
+          onSave={(completed, actualMiles, details) => onUpdateCompletion(workout.id, completed, actualMiles, details)}
         />
       ) : null}
     </>

@@ -1,4 +1,4 @@
-import { addDays, formatMiles, getMonday } from "@/lib/mileage";
+import { addDays, formatMiles, fromISODate, getMonday } from "@/lib/mileage";
 import { getCompletedMiles, hasWorkoutPlan } from "@/lib/workout";
 import type { Workout } from "@/types";
 
@@ -126,16 +126,16 @@ export function getRaceBuild(workouts: Workout[], raceDate: string, today: strin
   return { weeksDone, weeksLeft };
 }
 
-/** Planned miles from tomorrow to the end of the week. Missed runs are left out, so nobody is nudged to make them up. */
-export function getMilesAhead(workouts: Workout[], today: string): number {
-  const sunday = addDays(getMonday(today), 6);
-  return workouts
-    .filter((workout) => workout.date > today && workout.date <= sunday && !workout.completed_at)
-    .reduce((total, workout) => total + (workout.planned_miles ?? 0), 0);
-}
-
 export function getGreeting(name: string | undefined, hour: number, finished: boolean): string {
   const greeting = finished ? "Nice one" : hour >= 4 && hour < 12 ? "Morning" : hour >= 12 && hour < 17 ? "Afternoon" : "Evening";
   const first = name?.trim().split(/\s+/)[0];
   return first ? `${greeting}, ${first}` : greeting;
+}
+
+/** "6 weeks", "12 days", "Tomorrow" or "Today". */
+export function describeCountdown(today: string, raceDate: string): string {
+  const days = Math.round((fromISODate(raceDate).getTime() - fromISODate(today).getTime()) / 86_400_000);
+  if (days === 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  return days < 21 ? `${days} days` : `${Math.round(days / 7)} weeks`;
 }

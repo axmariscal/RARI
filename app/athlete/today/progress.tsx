@@ -15,7 +15,7 @@ export default function Progress() {
       error={error ?? teamError}
       onRefresh={async () => { await Promise.all([refresh?.(), refreshTeam()]); }}
       onBack={() => (router.canGoBack() ? router.back() : router.replace("/athlete/today"))}
-      onAddRace={() => router.navigate("/athlete/account")}
+      onAddRace={() => router.push("/athlete/today/account")}
     />
   );
 }

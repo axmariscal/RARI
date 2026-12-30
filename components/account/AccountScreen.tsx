@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { ErrorNotice } from "@/components/ui/ErrorNotice";
+import { HeaderButton } from "@/components/ui/HeaderButton";
 import { Screen } from "@/components/ui/Screen";
 import { useAppData } from "@/lib/AppContext";
 import type { AccountRole } from "@/types";
@@ -13,11 +14,12 @@ interface Props {
   photo?: { label: string; disabled: boolean; error: string | null; onPress: () => void };
   /** The other workspace this login may also have. */
   otherRole: AccountRole;
+  onBack: () => void;
   /** Settings that belong to one workspace. */
   children?: ReactNode;
 }
 
-export function AccountScreen({ name, detail, avatar, photo, otherRole, children }: Props) {
+export function AccountScreen({ name, detail, avatar, photo, otherRole, onBack, children }: Props) {
   const { accountRoles, session, setActiveRole, signOut } = useAppData();
   const [error, setError] = useState<string | null>(null);
 
@@ -31,7 +33,7 @@ export function AccountScreen({ name, detail, avatar, photo, otherRole, children
   };
 
   return (
-    <Screen title="Account">
+    <Screen leading={<HeaderButton symbol label="‹" accessibilityLabel="Go back" onPress={onBack} />} title="Account">
       <ErrorNotice message={error ?? photo?.error ?? null} />
       <View className="flex-row items-center gap-4 rounded-3xl border border-line bg-surface p-5">
         {avatar}

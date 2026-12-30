@@ -6,7 +6,6 @@ import { supabase } from "@/lib/supabase";
 import type { AthleteReport, CoachSettings, GoalRace, ReportKind, WeekPass } from "@/types";
 
 const DEMO_KEY = "@stride-coach/demo-team-v1";
-const REPORT_COLUMNS = "id, athlete_id, kind, note, created_at, acknowledged_at, resolved_at";
 const NOT_SET_UP = "This needs a database update. Run the latest supabase/schema.sql in Supabase, then refresh.";
 
 interface TeamData {
@@ -23,6 +22,8 @@ interface TeamContextValue extends TeamData {
   saveSettings: (settings: CoachSettings) => Promise<void>;
   sendReport: (kind: ReportKind, note: string) => Promise<void>;
   acknowledgeReport: (id: string) => Promise<void>;
+  /** Answers a report, which also marks it as seen. An empty reply takes both back. */
+  replyToReport: (id: string, reply: string) => Promise<void>;
   resolveReport: (id: string) => Promise<void>;
   setWeekExcused: (athleteId: string, weekStart: string, excused: boolean) => Promise<void>;
   saveRace: (race: { name: string; race_date: string } | null) => Promise<void>;
@@ -31,7 +32,8 @@ interface TeamContextValue extends TeamData {
 const TeamContext = createContext<TeamContextValue | null>(null);
 
 function isMissing(error: { code: string }): boolean {
-  return error.code === "PGRST205" || error.code === "42P01";
+  // The last two mean a column is missing rather than a whole table.
+  return ["PGRST205", "42P01", "PGRST204", "42703"].includes(error.code);
 }
 
 function toSaveError(error: { code: string }) {
@@ -45,7 +47,7 @@ function makeEmpty(): TeamData {
 function makeDemo(): TeamData {
   return {
     ...makeEmpty(),
-    reports: [{ id: "demo-report", athlete_id: "demo-4", kind: "injury", note: "Left calf is tight after Tuesday", created_at: new Date().toISOString(), acknowledged_at: null, resolved_at: null }]
+    reports: [{ id: "demo-report", athlete_id: "demo-4", kind: "injury", note: "Left calf is tight after Tuesday", created_at: new Date().toISOString(), acknowledged_at: null, resolved_at: null, coach_reply: "" }]
   };
 }
 
@@ -53,6 +55,9 @@ function makeDemo(): TeamData {
 export function TeamProvider({ children }: { children: React.ReactNode }) {
   const { activeRole, athleteProfile, demoMode, loading: appLoading, session } = useAppData();
   const [data, setData] = useState<TeamData>(makeEmpty);
+  // Two changes in a row, such as excusing a week and closing a report, must build on each other.
+  const latest = useRef(data);
+  latest.current = data;
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const latestRequest = useRef(0);
@@ -80,7 +85,8 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
       };
       const [settings, reports, passes, races] = await Promise.all([
         isCoach ? supabase.from("coach_settings").select("*").eq("coach_id", userId).maybeSingle() : { data: null, error: null },
-        scoped("athlete_reports", REPORT_COLUMNS).is("resolved_at", null),
+        // Every column, so this keeps working on a database that predates the newest ones.
+        scoped("athlete_reports", "*").is("resolved_at", null),
         scoped("week_passes", "athlete_id, week_start"),
         scoped("goal_races", "athlete_id, name, race_date")
       ]);
@@ -96,7 +102,7 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
       const saved = settings.data as (CoachSettings & { coach_id: string }) | null;
       setData({
         settings: saved
-          ? { ...saved, release_time: saved.release_time.slice(0, 5), summary_time: saved.summary_time.slice(0, 5) }
+          ? { ...saved, release_time: saved.release_time.slice(0, 5), summary_time: saved.summary_time.slice(0, 5), quick_replies: saved.quick_replies ?? null }
           : empty.settings,
         reports: reports.data as unknown as AthleteReport[],
         passes: passes.data as unknown as WeekPass[],
@@ -119,6 +125,7 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
   }, [appLoading, load]);
 
   const update = useCallback(async (next: TeamData) => {
+    latest.current = next;
     if (demoMode) await AsyncStorage.setItem(DEMO_KEY, JSON.stringify(next));
     setData(next);
   }, [demoMode]);
@@ -127,22 +134,24 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
     // Until they load, the screen shows defaults, and saving those would replace the real settings.
     if (!loaded) throw new Error(error ?? "Your settings are still loading. Try again in a moment.");
     if (supabase && userId) {
-      const { error: saveError } = await supabase.from("coach_settings").upsert({ ...settings, coach_id: userId });
+      const { quick_replies, ...rest } = settings;
+      const repliesChanged = quick_replies !== latest.current.settings.quick_replies;
+      const { error: saveError } = await supabase.from("coach_settings").upsert({ ...rest, ...(repliesChanged ? { quick_replies } : {}), coach_id: userId });
       if (saveError) throw toSaveError(saveError);
     }
-    await update({ ...data, settings });
-  }, [data, error, loaded, update, userId]);
+    await update({ ...latest.current, settings });
+  }, [error, loaded, update, userId]);
 
   const sendReport = useCallback(async (kind: ReportKind, note: string) => {
     if (!supabase || !athleteId) throw new Error("Only athletes can send this.");
     const { data: saved, error: saveError } = await supabase
       .from("athlete_reports")
       .insert({ athlete_id: athleteId, kind, note })
-      .select(REPORT_COLUMNS)
+      .select("*")
       .single();
     if (saveError) throw toSaveError(saveError);
-    await update({ ...data, reports: [saved as AthleteReport] });
-  }, [athleteId, data, update]);
+    await update({ ...latest.current, reports: [saved as AthleteReport] });
+  }, [athleteId, update]);
 
   const stampReport = useCallback(async (id: string, column: "acknowledged_at" | "resolved_at") => {
     const stamp = new Date().toISOString();
@@ -150,11 +159,20 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
       const { error: saveError } = await supabase.from("athlete_reports").update({ [column]: stamp }).eq("id", id).select("id").single();
       if (saveError) throw toSaveError(saveError);
     }
-    const reports = data.reports.map((report) => report.id === id ? { ...report, [column]: stamp } : report);
-    await update({ ...data, reports: reports.filter((report) => !report.resolved_at) });
-  }, [data, update, userId]);
+    const reports = latest.current.reports.map((report) => report.id === id ? { ...report, [column]: stamp } : report);
+    await update({ ...latest.current, reports: reports.filter((report) => !report.resolved_at) });
+  }, [update, userId]);
   const acknowledgeReport = useCallback((id: string) => stampReport(id, "acknowledged_at"), [stampReport]);
   const resolveReport = useCallback((id: string) => stampReport(id, "resolved_at"), [stampReport]);
+
+  const replyToReport = useCallback(async (id: string, reply: string) => {
+    const change = { coach_reply: reply, acknowledged_at: reply ? new Date().toISOString() : null };
+    if (supabase && userId) {
+      const { error: saveError } = await supabase.from("athlete_reports").update(change).eq("id", id).select("id").single();
+      if (saveError) throw toSaveError(saveError);
+    }
+    await update({ ...latest.current, reports: latest.current.reports.map((report) => report.id === id ? { ...report, ...change } : report) });
+  }, [update, userId]);
 
   const setWeekExcused = useCallback(async (passAthleteId: string, weekStart: string, excused: boolean) => {
     const pass = { athlete_id: passAthleteId, week_start: weekStart };
@@ -164,9 +182,9 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
         : await supabase.from("week_passes").delete().match(pass);
       if (saveError) throw toSaveError(saveError);
     }
-    const others = data.passes.filter((item) => item.athlete_id !== passAthleteId || item.week_start !== weekStart);
-    await update({ ...data, passes: excused ? [...others, pass] : others });
-  }, [data, update, userId]);
+    const others = latest.current.passes.filter((item) => item.athlete_id !== passAthleteId || item.week_start !== weekStart);
+    await update({ ...latest.current, passes: excused ? [...others, pass] : others });
+  }, [update, userId]);
 
   const saveRace = useCallback(async (race: { name: string; race_date: string } | null) => {
     if (!supabase || !athleteId) throw new Error("Only athletes can set their goal race.");
@@ -174,12 +192,12 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
       ? await supabase.from("goal_races").upsert({ ...race, athlete_id: athleteId })
       : await supabase.from("goal_races").delete().eq("athlete_id", athleteId);
     if (saveError) throw toSaveError(saveError);
-    await update({ ...data, races: race ? [{ ...race, athlete_id: athleteId }] : [] });
-  }, [athleteId, data, update]);
+    await update({ ...latest.current, races: race ? [{ ...race, athlete_id: athleteId }] : [] });
+  }, [athleteId, update]);
 
   const value = useMemo(() => ({
-    ...data, error, refresh: load, saveSettings, sendReport, acknowledgeReport, resolveReport, setWeekExcused, saveRace
-  }), [data, error, load, saveSettings, sendReport, acknowledgeReport, resolveReport, setWeekExcused, saveRace]);
+    ...data, error, refresh: load, saveSettings, sendReport, acknowledgeReport, replyToReport, resolveReport, setWeekExcused, saveRace
+  }), [data, error, load, saveSettings, sendReport, acknowledgeReport, replyToReport, resolveReport, setWeekExcused, saveRace]);
 
   return <TeamContext.Provider value={value}>{children}</TeamContext.Provider>;
 }

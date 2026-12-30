@@ -576,6 +576,13 @@ create table if not exists public.coach_settings (
   summary_time time not null default '08:00'
 );
 
+alter table public.coach_settings
+  -- The coach's own wording for swipe replies. Null uses the standard ones.
+  add column if not exists quick_replies jsonb;
+alter table public.coach_settings drop constraint if exists coach_settings_replies_check;
+alter table public.coach_settings add constraint coach_settings_replies_check
+  check (quick_replies is null or length(quick_replies::text) <= 3000);
+
 create or replace function public.check_coach_time_zone()
 returns trigger
 language plpgsql
@@ -601,6 +608,10 @@ alter table public.workouts
   -- Null when the notes already say what kind of run it is.
   add column if not exists run_type text,
   add column if not exists effort smallint,
+  -- What the athlete knows about the run, typed in by hand.
+  add column if not exists duration_seconds integer,
+  add column if not exists heart_rate smallint,
+  add column if not exists place text,
   add column if not exists athlete_note text not null default '',
   add column if not exists coach_reply text not null default '',
   add column if not exists coach_replied_at timestamptz;
@@ -608,6 +619,7 @@ alter table public.workouts
 alter table public.workouts
   drop constraint if exists workouts_release_check,
   drop constraint if exists workouts_run_type_check,
+  drop constraint if exists workouts_details_check,
   drop constraint if exists workouts_feedback_check;
 
 alter table public.workouts
@@ -616,6 +628,13 @@ alter table public.workouts
       release_mode is null
       or release_mode in ('immediate', 'manual')
       or (release_mode in ('night_before', 'day_of') and release_time is not null)
+    ),
+  add constraint workouts_details_check
+    check (
+      (duration_seconds is null or duration_seconds between 1 and 172800)
+      and (heart_rate is null or heart_rate between 30 and 250)
+      and (place is null or place in ('outside', 'treadmill', 'track'))
+      and (completed_at is not null or (duration_seconds is null and heart_rate is null and place is null))
     ),
   add constraint workouts_run_type_check
     check (run_type is null or (activity_type = 'run' and run_type in ('easy', 'workout', 'long'))),
@@ -719,6 +738,32 @@ create table if not exists public.athlete_reports (
   resolved_at timestamptz,
   pushed_at timestamptz
 );
+
+alter table public.athlete_reports
+  add column if not exists coach_reply text not null default '';
+alter table public.athlete_reports drop constraint if exists athlete_reports_reply_check;
+alter table public.athlete_reports add constraint athlete_reports_reply_check check (length(coach_reply) <= 1000);
+
+/* Both sides may update a report, but only the coach can speak for the coach. */
+create or replace function public.protect_report_reply()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  if new.coach_reply is distinct from old.coach_reply and auth.uid() is not null and not exists (
+    select 1 from public.athletes where id = old.athlete_id and coach_id = auth.uid()
+  ) then
+    raise exception 'Only the coach can reply to a report.';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists protect_report_reply on public.athlete_reports;
+create trigger protect_report_reply
+  before update on public.athlete_reports
+  for each row execute function public.protect_report_reply();
 
 create unique index if not exists athlete_reports_one_open_idx on public.athlete_reports (athlete_id) where resolved_at is null;
 
@@ -827,7 +872,7 @@ revoke all on public.coach_settings, public.athlete_reports, public.week_passes,
 grant select, insert, update on public.coach_settings to authenticated;
 grant select on public.athlete_reports to authenticated;
 grant insert (athlete_id, kind, note) on public.athlete_reports to authenticated;
-grant update (acknowledged_at, resolved_at) on public.athlete_reports to authenticated;
+grant update (acknowledged_at, resolved_at, coach_reply) on public.athlete_reports to authenticated;
 grant select, insert, update, delete on public.week_passes to authenticated;
 grant select, insert, update, delete on public.goal_races to authenticated;
 

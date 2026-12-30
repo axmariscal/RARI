@@ -1,6 +1,6 @@
 // Preview of the real athlete screens with in-memory sample data, so they can be
 // checked without signing in. Nothing is saved. Development builds only.
-// Add ?screen=calendar or ?screen=progress for those screens, or ?locked=1 to see workouts the coach hasn't shared. The tab bar isn't part of the preview.
+// Add ?screen=calendar or ?screen=progress for those screens, or ?locked=1 to see workouts the coach hasn't shared, or ?message=1 for a team message. The tab bar isn't part of the preview.
 import { useState } from "react";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { AthleteCalendar } from "@/components/athlete/AthleteCalendar";
@@ -9,7 +9,8 @@ import { AthleteProgress } from "@/components/athlete/AthleteProgress";
 import { AthleteToday } from "@/components/athlete/AthleteToday";
 import { addDays, toISODate } from "@/lib/mileage";
 import { NEW_WORKOUT_FIELDS } from "@/lib/workout";
-import type { LockedWorkout, Workout, WorkoutActivityType } from "@/types";
+import { NO_DETAILS } from "@/lib/runFacts";
+import type { RunDetails, Announcement, LockedWorkout, Workout, WorkoutActivityType } from "@/types";
 
 // Indexed by days from today. Index 4 is left open on purpose.
 const samples: ([WorkoutActivityType, number | null, string] | null)[] = [
@@ -21,6 +22,12 @@ const samples: ([WorkoutActivityType, number | null, string] | null)[] = [
   ["run", 6.25, "Soft surface if you can. Finish with 4 relaxed strides."],
   ["run", 5, ""]
 ];
+
+const sampleMessage: Announcement = {
+  id: "preview", category: "practice", title: "Practice moved to Riverside Park", body: "The track is closed. Meet by the north parking lot.",
+  event_date: addDays(toISODate(new Date()), 3), event_time: "07:30", location: "Riverside Park", pinned: false,
+  created_at: new Date().toISOString(), updated_at: new Date().toISOString(), confirmedAthleteIds: []
+};
 
 function makeWorkouts(): Workout[] {
   const today = toISODate(new Date());
@@ -49,7 +56,8 @@ function makeWorkouts(): Workout[] {
 
 export default function AthletePreview() {
   const [workouts, setWorkouts] = useState(makeWorkouts);
-  const { screen, locked } = useLocalSearchParams<{ screen?: string; locked?: string }>();
+  const [confirmed, setConfirmed] = useState(false);
+  const { screen, locked, message } = useLocalSearchParams<{ screen?: string; locked?: string; message?: string }>();
   if (!__DEV__) return <Redirect href="/" />;
 
   const today = toISODate(new Date());
@@ -64,9 +72,9 @@ export default function AthletePreview() {
     workouts: workouts.filter((workout) => !isHidden(workout)),
     locked: hidden,
     error: null,
-    onUpdateCompletion: async (id: string, completed: boolean, miles: number | null) => update(id, completed
-      ? { completed_at: new Date().toISOString(), actual_miles: miles }
-      : { completed_at: null, actual_miles: null, effort: null, athlete_note: "" }),
+    onUpdateCompletion: async (id: string, completed: boolean, miles: number | null, details?: RunDetails) => update(id, completed
+      ? { completed_at: new Date().toISOString(), actual_miles: miles, ...details }
+      : { completed_at: null, actual_miles: null, effort: null, athlete_note: "", ...NO_DETAILS }),
     onSaveFeedback: async (id: string, effort: number | null, note: string) => update(id, { effort, athlete_note: note })
   };
 
@@ -77,6 +85,8 @@ export default function AthletePreview() {
     <AthleteToday
       {...shared}
       name="Maya Chen"
+      message={message && !confirmed ? sampleMessage : undefined}
+      onConfirmMessage={async () => setConfirmed(true)}
       excusedWeeks={[]}
       race={race}
       onSeeProgress={() => router.push("/prototype/today?screen=progress")}

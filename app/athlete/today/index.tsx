@@ -2,7 +2,8 @@ import { useEffect } from "react";
 import { router } from "expo-router";
 import { AthleteToday } from "@/components/athlete/AthleteToday";
 import { ReportCard } from "@/components/athlete/ReportCard";
-import { AthleteAnnouncement } from "@/components/messages/AthleteAnnouncement";
+import { AccountButton } from "@/components/account/AccountButton";
+import { AthleteAvatar } from "@/components/roster/AthleteAvatar";
 import { useAppData } from "@/lib/AppContext";
 import { useMessages } from "@/lib/MessagesContext";
 import { useTeam } from "@/lib/TeamContext";
@@ -13,7 +14,6 @@ export default function Today() {
   const { athleteProfile, athleteWorkouts, lockedWorkouts, error, refresh, updateWorkoutCompletion, saveRunFeedback } = useAppData();
   const { unconfirmed, confirm, refresh: refreshMessages } = useMessages();
   const { reports, passes, races, error: teamError, refresh: refreshTeam, sendReport, resolveReport } = useTeam();
-  const newest = unconfirmed[0];
 
   // Opens the next workout on time if the app is already on screen.
   useEffect(() => {
@@ -32,7 +32,9 @@ export default function Today() {
       excusedWeeks={passes.map((pass) => pass.week_start)}
       race={races[0]}
       error={error ?? teamError}
-      notice={newest ? <AthleteAnnouncement key={newest.id} announcement={newest} confirmed={false} needsConfirmation onConfirm={confirm} /> : undefined}
+      message={unconfirmed[0]}
+      onConfirmMessage={confirm}
+      account={athleteProfile ? <AccountButton avatar={<AthleteAvatar athlete={athleteProfile} className="h-11 w-11" textClassName="text-base" />} onPress={() => router.push("/athlete/today/account")} /> : undefined}
       footer={<ReportCard report={reports[0]} onSend={sendReport} onResolve={resolveReport} />}
       onSeeProgress={() => router.push("/athlete/today/progress")}
       onRefresh={async () => { await Promise.all([refresh?.(), refreshMessages(), refreshTeam()]); }}

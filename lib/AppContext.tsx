@@ -3,12 +3,13 @@ import * as Crypto from "expo-crypto";
 import type { Session } from "@supabase/supabase-js";
 import { AppState } from "react-native";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import type { AccountRole, Athlete, LocalData, LockedWorkout, RunType, Workout, WorkoutActivityType, WorkoutReleaseMode } from "@/types";
+import type { AccountRole, Athlete, LocalData, LockedWorkout, RunDetails, RunPlace, RunType, Workout, WorkoutActivityType, WorkoutReleaseMode } from "@/types";
 import { addDays, toISODate } from "@/lib/mileage";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { uploadCompressedAvatar } from "@/lib/avatarStorage";
 import { getErrorMessage } from "@/lib/errors";
 import { turnOffNotifications } from "@/lib/notifications";
+import { NO_DETAILS } from "@/lib/runFacts";
 import { NEW_WORKOUT_FIELDS } from "@/lib/workout";
 
 const STORAGE_KEY = "@stride-coach/local-data-v1";
@@ -45,7 +46,7 @@ interface AppContextValue {
   updateAvatar: (athleteId: string, uri: string, width: number, height: number) => Promise<void>;
   saveWorkout: (athleteId: string, date: string, activityType: WorkoutActivityType, plannedMiles: number | null, notes: string, options: WorkoutOptions) => Promise<void>;
   removeWorkout: (athleteId: string, date: string) => Promise<void>;
-  updateWorkoutCompletion: (workoutId: string, completed: boolean, actualMiles: number | null) => Promise<void>;
+  updateWorkoutCompletion: (workoutId: string, completed: boolean, actualMiles: number | null, details?: RunDetails) => Promise<void>;
   saveRunFeedback: (workoutId: string, effort: number | null, note: string) => Promise<void>;
   replyToRun: (workoutId: string, reply: string) => Promise<void>;
   /** Opens workouts for their athletes now, whatever the coach's setting. */
@@ -67,6 +68,9 @@ function normalizeWorkout(workout: {
   completed_at?: string | null;
   effort?: number | null;
   athlete_note?: string | null;
+  duration_seconds?: number | null;
+  heart_rate?: number | null;
+  place?: string | null;
   coach_reply?: string | null;
   coach_replied_at?: string | null;
   release_mode?: string | null;
@@ -90,6 +94,9 @@ function normalizeWorkout(workout: {
     completed_at: workout.completed_at ?? null,
     effort: workout.effort ?? null,
     athlete_note: workout.athlete_note ?? "",
+    duration_seconds: workout.duration_seconds ?? null,
+    heart_rate: workout.heart_rate ?? null,
+    place: (workout.place ?? null) as RunPlace | null,
     coach_reply: workout.coach_reply ?? "",
     coach_replied_at: workout.coach_replied_at ?? null,
     release_mode: (workout.release_mode ?? null) as WorkoutReleaseMode | null,
@@ -192,6 +199,17 @@ function makeMonthlyDemoWorkouts(athletes: Athlete[], referenceDate: string): Wo
     }
   });
 
+  // How each athlete's latest run went, so the demo coach has something to answer.
+  const feedback = [
+    { effort: 2, athlete_note: "Kept it slow like you said. Felt great.", duration_seconds: 2280, heart_rate: 138, place: "outside" },
+    null,
+    { effort: 4, athlete_note: "Calf was tight the whole way.", duration_seconds: 1695, place: "treadmill" },
+    { effort: 3, athlete_note: "" }
+  ];
+  athletes.forEach((athlete, index) => {
+    const latest = workouts.filter((workout) => workout.athlete_id === athlete.id && workout.completed_at).pop();
+    if (latest && feedback[index]) Object.assign(latest, feedback[index]);
+  });
   return workouts;
 }
 
@@ -624,7 +642,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setWorkouts(next);
   }, [athletes, persistDemo, session, workouts]);
 
-  const updateWorkoutCompletion = useCallback(async (workoutId: string, completed: boolean, actualMiles: number | null) => {
+  const updateWorkoutCompletion = useCallback(async (workoutId: string, completed: boolean, actualMiles: number | null, details?: RunDetails) => {
     const workout = athleteWorkouts.find((item) => item.id === workoutId);
     if (!athleteProfile || activeRole !== "athlete" || !workout || workout.athlete_id !== athleteProfile.id) {
       throw new Error("Only the athlete assigned to this run can update its completion.");
@@ -635,9 +653,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     if (!supabase || !session) throw new Error("Run logging requires a connected athlete account.");
 
+    // Undoing a run clears what was known about it. Otherwise only what changed is sent, so
+    // finishing a run still works on a database that predates these columns.
+    const next = completed ? details : NO_DETAILS;
+    const changedDetails = next
+      ? Object.fromEntries((Object.keys(NO_DETAILS) as (keyof RunDetails)[]).filter((key) => next[key] !== workout[key]).map((key) => [key, next[key]]))
+      : {};
     const { data, error: updateError } = await supabase
       .from("workouts")
       .update({
+        ...changedDetails,
         completed_at: completed ? workout.completed_at ?? new Date().toISOString() : null,
         actual_miles: completed ? actualMiles : null,
         // Feedback belongs to a finished run, so undoing the run clears it.

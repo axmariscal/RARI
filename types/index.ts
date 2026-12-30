@@ -8,6 +8,8 @@ export interface Athlete {
 
 export type WorkoutActivityType = "run" | "rest" | "cross_training";
 
+export type RunPlace = "outside" | "treadmill" | "track";
+export type RunDetails = Pick<Workout, "duration_seconds" | "heart_rate" | "place">;
 export type RunType = "easy" | "workout" | "long";
 
 export interface Workout {
@@ -24,6 +26,10 @@ export interface Workout {
   /** How the run felt, from 1 (very easy) to 5 (all out). */
   effort: number | null;
   athlete_note: string;
+  duration_seconds: number | null;
+  /** Average beats per minute. */
+  heart_rate: number | null;
+  place: RunPlace | null;
   coach_reply: string;
   coach_replied_at: string | null;
   /** When the athlete can see this workout. Null follows the coach's setting. */
@@ -36,6 +42,10 @@ export type WorkoutReleaseMode = "immediate" | "night_before" | "day_of" | "manu
 export type ReleaseMode = WorkoutReleaseMode | "weekly";
 export type ReleasePreview = "type" | "exists" | "nothing";
 
+/** How a finished run seems to have gone, which decides the replies on offer. */
+export type ReplyMood = "good" | "hard" | "concern";
+export type QuickReplies = Record<ReplyMood, string[]>;
+
 export interface CoachSettings {
   time_zone: string;
   release_mode: ReleaseMode;
@@ -46,6 +56,8 @@ export interface CoachSettings {
   planning_rhythm: "weekly" | "monthly";
   summary_enabled: boolean;
   summary_time: string;
+  /** The coach's own wording, or null for the standard replies. */
+  quick_replies: QuickReplies | null;
 }
 
 /** What an athlete may know about a workout that hasn't opened yet. */
@@ -64,6 +76,7 @@ export interface AthleteReport {
   note: string;
   created_at: string;
   acknowledged_at: string | null;
+  coach_reply: string;
   resolved_at: string | null;
 }
 

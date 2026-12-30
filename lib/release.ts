@@ -9,7 +9,8 @@ export const DEFAULT_SETTINGS: CoachSettings = {
   release_preview: "type",
   planning_rhythm: "weekly",
   summary_enabled: true,
-  summary_time: "08:00"
+  summary_time: "08:00",
+  quick_replies: null
 };
 
 export function getDeviceTimeZone(): string {

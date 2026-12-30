@@ -55,6 +55,12 @@ export function ReportCard({ report, onSend, onResolve }: Props) {
           <Text className="text-sm font-semibold text-accent">{busy ? "Saving…" : states[report.kind].done}</Text>
         </Pressable>
       </View>
+      {report.coach_reply ? (
+        <View className="mt-3 rounded-2xl bg-accent-soft p-4">
+          <Text className="text-sm font-semibold text-accent">Your coach</Text>
+          <Text className="mt-1 text-base leading-6 text-ink">{report.coach_reply}</Text>
+        </View>
+      ) : null}
       {error ? <Text accessibilityRole="alert" className="mt-2 text-sm text-danger">{error}</Text> : null}
     </View>
   );

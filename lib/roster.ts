@@ -3,13 +3,18 @@ import { getWeeksOnPlan } from "@/lib/progress";
 import { getCompletedMiles, getWorkoutTitle, hasWorkoutPlan } from "@/lib/workout";
 import type { AthleteReport, ReportKind, Workout } from "@/types";
 
+export type StatusKind = "report" | "missed" | "hard" | "note" | "thisWeek" | "nextWeek" | "fine";
+
 export interface RosterStatus {
+  kind: StatusKind;
   label: string;
   needsAttention: boolean;
   /** Higher sorts first. */
   priority: number;
   /** The day to open, when the status is about one. */
   date?: string;
+  /** The days of the missed runs, when that's what the status is about. */
+  missedDates?: string[];
 }
 
 const REPORT_LABELS: Record<ReportKind, string> = { injury: "Injured", illness: "Sick", away: "Away" };
@@ -51,7 +56,7 @@ interface Context {
  */
 export function getRosterStatus(workouts: Workout[], today: string, { connected, report, excusedWeeks }: Context): RosterStatus {
   if (report && !report.acknowledged_at) {
-    return { label: `${getReportLabel(report.kind)}${report.note ? `: ${report.note}` : ""}`, needsAttention: true, priority: report.kind === "away" ? 60 : 200 };
+    return { kind: "report", label: `${getReportLabel(report.kind)}${report.note ? `: ${report.note}` : ""}`, needsAttention: true, priority: report.kind === "away" ? 60 : 200 };
   }
 
   const recent = workouts.filter((workout) => workout.date >= addDays(today, -7) && workout.date <= today);
@@ -62,31 +67,33 @@ export function getRosterStatus(workouts: Workout[], today: string, { connected,
         !workout.completed_at &&
         workout.date < today &&
         !excusedWeeks.includes(getMonday(workout.date))
-      ).length
-    : 0;
+      )
+    : [];
   // One missed run is normal. Two or more in a week is worth a look.
-  if (unlogged > 1) return { label: `${unlogged} runs not logged`, needsAttention: true, priority: 100 + unlogged };
+  if (unlogged.length > 1) {
+    return { kind: "missed", label: `${unlogged.length} runs not logged`, needsAttention: true, priority: 100 + unlogged.length, missedDates: unlogged.map((workout) => workout.date) };
+  }
 
   const unanswered = recent.filter((workout) => workout.completed_at && !workout.coach_reply);
   const tooHard = unanswered.find((workout) => workout.effort === 5 && !HARD_TITLES.includes(getWorkoutTitle(workout)));
-  if (tooHard) return { label: `${weekday(tooHard.date)}’s run felt all out`, needsAttention: true, priority: 90, date: tooHard.date };
+  if (tooHard) return { kind: "hard", label: `${weekday(tooHard.date)}’s run felt all out`, needsAttention: true, priority: 90, date: tooHard.date };
 
   const week = getWeekDates(today);
-  if (!hasPlanBetween(workouts, week[0], week[6])) return { label: "No plan this week", needsAttention: true, priority: 50 };
+  if (!hasPlanBetween(workouts, week[0], week[6])) return { kind: "thisWeek", label: "No plan this week", needsAttention: true, priority: 50 };
 
   const noted = unanswered.find((workout) => workout.athlete_note);
-  if (noted) return { label: `Note on ${weekday(noted.date)}’s run`, needsAttention: true, priority: 45, date: noted.date };
+  if (noted) return { kind: "note", label: `Note on ${weekday(noted.date)}’s run`, needsAttention: true, priority: 45, date: noted.date };
 
   if (isTimeToPlanNextWeek(today) && !hasPlanBetween(workouts, addDays(week[0], 7), addDays(week[6], 7))) {
-    return { label: "Next week isn’t planned", needsAttention: true, priority: 40, date: addDays(week[0], 7) };
+    return { kind: "nextWeek", label: "Next week isn’t planned", needsAttention: true, priority: 40, date: addDays(week[0], 7) };
   }
 
   const label = report
     ? getReportLabel(report.kind)
     : !connected ? "Not connected yet"
-      : unlogged ? "1 run not logged"
+      : unlogged.length ? "1 run not logged"
         : describeToday(workouts.find((workout) => workout.date === today));
-  return { label, needsAttention: false, priority: 0 };
+  return { kind: "fine", label, needsAttention: false, priority: 0 };
 }
 
 export interface Win {

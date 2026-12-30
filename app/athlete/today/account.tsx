@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { AccountScreen } from "@/components/account/AccountScreen";
 import { GoalRaceCard } from "@/components/account/GoalRaceCard";
@@ -48,6 +49,7 @@ export default function AthleteAccount() {
         onPress: () => void choosePhoto()
       }}
       otherRole="coach"
+      onBack={() => (router.canGoBack() ? router.back() : router.replace("/athlete/today"))}
     >
       <GoalRaceCard race={races[0]} onSave={saveRace} />
     </AccountScreen>

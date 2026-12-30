@@ -3,10 +3,12 @@ import { Text, TextInput } from "react-native";
 import { router } from "expo-router";
 import { AddAthleteModal } from "@/components/roster/AddAthleteModal";
 import { RosterGroup } from "@/components/roster/RosterGroup";
+import { TeamBoard } from "@/components/roster/TeamBoard";
 import { useRoster } from "@/components/roster/useRoster";
 import { HeaderButton } from "@/components/ui/HeaderButton";
 import { Screen } from "@/components/ui/Screen";
 import { useAppData } from "@/lib/AppContext";
+import { toISODate } from "@/lib/mileage";
 import { useTheme } from "@/theme";
 
 /** Everyone the coach works with, with search and a button to add someone. */
@@ -17,6 +19,7 @@ export function AthleteList() {
   const theme = useTheme();
   const [query, setQuery] = useState("");
   const term = query.trim().toLocaleLowerCase();
+  const openAthlete = (id: string, date?: string) => router.push({ pathname: "/coach/athletes/athlete/[id]", params: date ? { id, date } : { id } });
   const matches = roster
     .filter((entry) => entry.athlete.name.toLocaleLowerCase().includes(term))
     .sort((a, b) => a.athlete.name.localeCompare(b.athlete.name));
@@ -44,7 +47,14 @@ export function AthleteList() {
         ) : undefined}
       >
         {matches.length ? (
-          <RosterGroup entries={matches} onSelect={({ athlete: { id } }) => router.push({ pathname: "/coach/athletes/athlete/[id]", params: { id } })} />
+          <>
+            {term ? null : (
+              <>
+                <TeamBoard entries={roster} today={toISODate(new Date())} onOpen={openAthlete} />
+              </>
+            )}
+            <RosterGroup title={term ? undefined : "Everyone"} entries={matches} onSelect={({ athlete }) => openAthlete(athlete.id)} />
+          </>
         ) : (
           <Text className="mt-6 text-center text-base text-muted">
             {roster.length ? `No athletes match “${query.trim()}”.` : "Tap + to add your first athlete."}

@@ -30,7 +30,11 @@
     "warm": "#FBE6D2",
     "warm-ink": "#6B3A08",
     "cool": "#DCEBE6",
-    "cool-ink": "#1F4A40"
+    "cool-ink": "#1F4A40",
+    "rose": "#F8EDF3",
+    "rose-ink": "#701A50",
+    "plum": "#EBD5E1",
+    "plum-ink": "#5A1440"
   },
   "dark": {
     "canvas": "#131013",
@@ -63,6 +67,10 @@
     "warm": "#48301A",
     "warm-ink": "#FAD3AC",
     "cool": "#203A34",
-    "cool-ink": "#BFE3D9"
+    "cool-ink": "#BFE3D9",
+    "rose": "#2F1F2A",
+    "rose-ink": "#F0C3DC",
+    "plum": "#4A2640",
+    "plum-ink": "#F6D3E6"
   }
 }

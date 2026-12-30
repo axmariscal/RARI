@@ -1,1 +1,1 @@
-export { CoachRoster as default } from "@/components/roster/CoachRoster";
+export { CoachHome as default } from "@/components/roster/CoachHome";
