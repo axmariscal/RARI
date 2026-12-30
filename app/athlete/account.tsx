@@ -8,7 +8,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { useTeam } from "@/lib/TeamContext";
 
 export default function AthleteAccount() {
-  const { athleteProfile, session, updateAvatar } = useAppData();
+  const { athleteProfile, demoMode, session, updateAvatar } = useAppData();
   const { races, saveRace } = useTeam();
   const [uploading, setUploading] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -39,9 +39,10 @@ export default function AthleteAccount() {
   return (
     <AccountScreen
       name={athleteProfile.name}
-      detail={session?.user.email}
+      detail={demoMode ? "Demo mode. Changes stay on this device." : session?.user.email}
       avatar={<AthleteAvatar athlete={athleteProfile} className="h-16 w-16" textClassName="text-xl" />}
-      photo={{
+      switchDetail={demoMode ? "See what your coach sees" : "The athletes you coach"}
+      photo={demoMode ? undefined : {
         label: uploading ? "Saving photo…" : athleteProfile.avatar_url ? "Change profile photo" : "Add a profile photo",
         disabled: uploading,
         error: photoError,

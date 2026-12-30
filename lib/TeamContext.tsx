@@ -1,11 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { useAppData } from "@/lib/AppContext";
+import { DEMO_TEAM_KEY, useAppData } from "@/lib/AppContext";
 import { DEFAULT_SETTINGS, getDeviceTimeZone } from "@/lib/release";
 import { supabase } from "@/lib/supabase";
 import type { AthleteReport, CoachSettings, GoalRace, ReportKind, WeekPass } from "@/types";
 
-const DEMO_KEY = "@stride-coach/demo-team-v1";
 const NOT_SET_UP = "This needs a database update. Run the latest supabase/schema.sql in Supabase, then refresh.";
 
 interface TeamData {
@@ -72,7 +71,7 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
     const isLatest = () => request === latestRequest.current;
     try {
       if (demoMode) {
-        const raw = await AsyncStorage.getItem(DEMO_KEY);
+        const raw = await AsyncStorage.getItem(DEMO_TEAM_KEY);
         if (isLatest()) setData(raw ? JSON.parse(raw) as TeamData : makeDemo());
         if (isLatest()) setLoaded(true);
         return;
@@ -126,7 +125,7 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
 
   const update = useCallback(async (next: TeamData) => {
     latest.current = next;
-    if (demoMode) await AsyncStorage.setItem(DEMO_KEY, JSON.stringify(next));
+    if (demoMode) await AsyncStorage.setItem(DEMO_TEAM_KEY, JSON.stringify(next));
     setData(next);
   }, [demoMode]);
 
@@ -143,6 +142,11 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
   }, [error, loaded, update, userId]);
 
   const sendReport = useCallback(async (kind: ReportKind, note: string) => {
+    if (demoMode && athleteId) {
+      const report: AthleteReport = { id: `report-${Date.now()}`, athlete_id: athleteId, kind, note, created_at: new Date().toISOString(), acknowledged_at: null, resolved_at: null, coach_reply: "" };
+      await update({ ...latest.current, reports: [...latest.current.reports.filter((item) => item.athlete_id !== athleteId), report] });
+      return;
+    }
     if (!supabase || !athleteId) throw new Error("Only athletes can send this.");
     const { data: saved, error: saveError } = await supabase
       .from("athlete_reports")
@@ -151,7 +155,7 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
       .single();
     if (saveError) throw toSaveError(saveError);
     await update({ ...latest.current, reports: [saved as AthleteReport] });
-  }, [athleteId, update]);
+  }, [athleteId, demoMode, update]);
 
   const stampReport = useCallback(async (id: string, column: "acknowledged_at" | "resolved_at") => {
     const stamp = new Date().toISOString();
@@ -187,17 +191,28 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
   }, [update, userId]);
 
   const saveRace = useCallback(async (race: { name: string; race_date: string } | null) => {
-    if (!supabase || !athleteId) throw new Error("Only athletes can set their goal race.");
+    if (!athleteId || (!demoMode && !supabase)) throw new Error("Only athletes can set their goal race.");
+    if (demoMode || !supabase) {
+      await update({ ...latest.current, races: [...latest.current.races.filter((item) => item.athlete_id !== athleteId), ...(race ? [{ ...race, athlete_id: athleteId }] : [])] });
+      return;
+    }
     const { error: saveError } = race
       ? await supabase.from("goal_races").upsert({ ...race, athlete_id: athleteId })
       : await supabase.from("goal_races").delete().eq("athlete_id", athleteId);
     if (saveError) throw toSaveError(saveError);
     await update({ ...latest.current, races: race ? [{ ...race, athlete_id: athleteId }] : [] });
-  }, [athleteId, update]);
+  }, [athleteId, demoMode, update]);
+
+  // The demo keeps both sides together. Real accounts only ever load the side being shown.
+  const shown = useMemo(() => {
+    if (!demoMode || !athleteId) return data;
+    const isOwn = (item: { athlete_id: string }) => item.athlete_id === athleteId;
+    return { ...data, reports: data.reports.filter(isOwn), passes: data.passes.filter(isOwn), races: data.races.filter(isOwn) };
+  }, [athleteId, data, demoMode]);
 
   const value = useMemo(() => ({
-    ...data, error, refresh: load, saveSettings, sendReport, acknowledgeReport, replyToReport, resolveReport, setWeekExcused, saveRace
-  }), [data, error, load, saveSettings, sendReport, acknowledgeReport, replyToReport, resolveReport, setWeekExcused, saveRace]);
+    ...shown, error, refresh: load, saveSettings, sendReport, acknowledgeReport, replyToReport, resolveReport, setWeekExcused, saveRace
+  }), [shown, error, load, saveSettings, sendReport, acknowledgeReport, replyToReport, resolveReport, setWeekExcused, saveRace]);
 
   return <TeamContext.Provider value={value}>{children}</TeamContext.Provider>;
 }

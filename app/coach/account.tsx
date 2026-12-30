@@ -9,12 +9,12 @@ import { describeSettings } from "@/lib/release";
 import { useTeam } from "@/lib/TeamContext";
 
 export default function CoachAccount() {
-  const { session, demoMode } = useAppData();
+  const { athleteProfile, session, demoMode } = useAppData();
   const { settings, saveSettings } = useTeam();
   const [editingRelease, setEditingRelease] = useState(false);
   const [editingReplies, setEditingReplies] = useState(false);
   return (
-    <AccountScreen name="Coach" detail={demoMode ? "Demo mode. Changes stay on this device." : session?.user.email} otherRole="athlete">
+    <AccountScreen name="Coach" detail={demoMode ? "Demo mode. Changes stay on this device." : session?.user.email} otherRole="athlete" switchDetail={demoMode ? `See the app as ${athleteProfile?.name ?? "an athlete"} does` : "Your own training"}>
       <Pressable accessibilityRole="button" onPress={() => setEditingRelease(true)} className="mt-4 min-h-14 justify-center rounded-2xl border border-line bg-surface px-5 py-3 active:opacity-80">
         <Text className="font-semibold text-ink">When athletes see workouts</Text>
         <Text className="mt-0.5 text-sm text-muted">{describeSettings(settings)}</Text>

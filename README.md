@@ -11,14 +11,14 @@ npm run start
 
 `npm run start` uses LAN mode for device QR scanning. Keep your iPhone and computer on the same Wi-Fi, install Expo Go on the phone, then scan the QR code. For the iOS simulator, press **i** in Expo. Run `npm run web` for the responsive web companion.
 
-Without Supabase credentials, the app opens in **Local demo mode** with sample athletes and workouts. Changes persist on the device. To use Supabase:
+Without Supabase credentials, the app opens in **Local demo mode** with sample athletes and workouts. Changes persist on the device. **Account → Switch to athlete view** shows the app as Jordan, one of the sample athletes; both views share the same data, so a run finished there turns up on the coach's cards. To use Supabase:
 
 1. Create a Supabase project and run [`supabase/schema.sql`](./supabase/schema.sql) in its SQL editor.
 2. If you have already run the earlier schema, run the updated SQL again to add account roles, athlete accounts, private avatar storage, workout activity types, athlete run logs, team announcements, and access policies. Existing zero-mile workout rows migrate to explicit rest days; their notes are retained.
 3. Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in your local Expo environment file, then restart Expo.
 4. Choose **Coach** or **Athlete** on the sign-in screen. Create a coach account, add an athlete, and use **Invite athlete** on their schedule to generate a one-time code. Share it directly with them. They can create an athlete account with the code, or sign in to an existing account as an athlete and redeem the code from the setup screen. If email confirmation is on, they confirm and sign in as an athlete to finish linking.
 5. Athletes can view their assigned schedule, mark runs complete, optionally record actual mileage separately from planned mileage, and add a profile photo. Photos are center-cropped, resized to 512 × 512 JPEG, compressed, and stored in a private bucket with a 1 MB limit.
-6. A single login can have both workspaces. After linking an athlete profile to an existing coach login, use **Athlete workspace** and **Coach workspace** to switch without signing out. Workspace choice only controls the app view; Supabase row-level security continues to enforce access.
+6. A single login can have both workspaces. After linking an athlete profile to an existing coach login, use **Switch to athlete view** and **Switch to coach view** in Account to switch without signing out. Workspace choice only controls the app view; Supabase row-level security continues to enforce access.
 
 ### Turning on coach reminders (optional)
 

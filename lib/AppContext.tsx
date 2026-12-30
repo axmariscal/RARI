@@ -3,13 +3,14 @@ import * as Crypto from "expo-crypto";
 import type { Session } from "@supabase/supabase-js";
 import { AppState } from "react-native";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import type { AccountRole, Athlete, LocalData, LockedWorkout, RoutePoint, RunDetails, RunPlace, RunType, Workout, WorkoutActivityType, WorkoutReleaseMode } from "@/types";
+import type { AccountRole, Athlete, CoachSettings, LocalData, LockedWorkout, RoutePoint, RunDetails, RunPlace, RunType, Workout, WorkoutActivityType, WorkoutReleaseMode } from "@/types";
 import { addDays, getMonday, toISODate } from "@/lib/mileage";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { uploadCompressedAvatar } from "@/lib/avatarStorage";
 import { getErrorMessage } from "@/lib/errors";
 import { turnOffNotifications } from "@/lib/notifications";
 import { DEMO_ROUTES } from "@/lib/demoRoute";
+import { DEFAULT_SETTINGS, splitReleased } from "@/lib/release";
 import { NO_DETAILS } from "@/lib/runFacts";
 import { NEW_WORKOUT_FIELDS } from "@/lib/workout";
 
@@ -21,6 +22,10 @@ const getDemoSeed = () => `${DEMO_SEED_VERSION}:${toISODate(new Date())}`;
 const PENDING_ATHLETE_INVITE_KEY = "@stride-coach/pending-athlete-invite";
 const PENDING_ACCOUNT_ROLE_KEY = "@stride-coach/pending-account-role";
 const ACTIVE_ACCOUNT_ROLE_KEY = "@stride-coach/active-account-role:";
+/** Where demo mode keeps the coach's settings, reports and excused weeks. */
+export const DEMO_TEAM_KEY = "@stride-coach/demo-team-v1";
+/** Who the demo's athlete view belongs to. The demo coach coaches them too. */
+const DEMO_ATHLETE_ID = "demo-1";
 
 /** The choices a coach makes about a workout beyond what it is. */
 export type WorkoutOptions = Pick<Workout, "release_mode" | "release_time" | "run_type">;
@@ -223,6 +228,11 @@ function makeDemoWorkouts(athletes: Athlete[], referenceDate: string): Workout[]
   return workouts;
 }
 
+async function loadDemoSettings(): Promise<CoachSettings> {
+  const raw = await AsyncStorage.getItem(DEMO_TEAM_KEY);
+  return { ...DEFAULT_SETTINGS, ...(raw ? (JSON.parse(raw) as { settings?: Partial<CoachSettings> }).settings : null) };
+}
+
 async function loadDemoData(): Promise<LocalData> {
   const raw = await AsyncStorage.getItem(STORAGE_KEY);
   if (!raw) {
@@ -267,9 +277,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     latestWorkouts.current = workouts;
   }, [workouts]);
-  const [athleteProfile, setAthleteProfile] = useState<Athlete | null>(null);
-  const [athleteWorkouts, setAthleteWorkouts] = useState<Workout[]>([]);
-  const [lockedWorkouts, setLockedWorkouts] = useState<LockedWorkout[]>([]);
+  const [ownProfile, setAthleteProfile] = useState<Athlete | null>(null);
+  const [loadedWorkouts, setAthleteWorkouts] = useState<Workout[]>([]);
+  const [loadedLocked, setLockedWorkouts] = useState<LockedWorkout[]>([]);
+  const [demoSettings, setDemoSettings] = useState<CoachSettings>(DEFAULT_SETTINGS);
+  // In demo mode the athlete's side is one of the coach's own athletes, so each side sees what the other did.
+  const demoAthlete = isSupabaseConfigured ? undefined : athletes.find((athlete) => athlete.id === DEMO_ATHLETE_ID);
+  const demoView = useMemo(
+    () => demoAthlete ? splitReleased(workouts.filter((workout) => workout.athlete_id === demoAthlete.id), demoSettings, new Date()) : null,
+    [demoAthlete, demoSettings, workouts]
+  );
+  const athleteProfile = demoAthlete ?? ownProfile;
+  const athleteWorkouts = demoView?.visible ?? loadedWorkouts;
+  const lockedWorkouts = demoView?.locked ?? loadedLocked;
   const [accountRoles, setAccountRoles] = useState<AccountRole[]>(["coach"]);
   const [activeRole, setActiveRoleState] = useState<AccountRole>("coach");
   const optimisticWorkoutId = useRef(0);
@@ -360,14 +380,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const initialize = async () => {
       try {
         if (!isSupabaseConfigured || !supabase) {
-          const data = await loadDemoData();
+          const [data, settings, savedRole] = await Promise.all([loadDemoData(), loadDemoSettings(), AsyncStorage.getItem(`${ACTIVE_ACCOUNT_ROLE_KEY}demo`)]);
           if (active) {
             setAthletes(data.athletes);
             setWorkouts(data.workouts);
-            setAthleteWorkouts([]);
-            setAthleteProfile(null);
-            setAccountRoles(["coach"]);
-            setActiveRoleState("coach");
+            setDemoSettings(settings);
+            setAccountRoles(["coach", "athlete"]);
+            setActiveRoleState(savedRole === "athlete" ? "athlete" : "coach");
           }
           return;
         }
@@ -426,6 +445,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ athletes: nextAthletes, workouts: nextWorkouts }));
   }, []);
 
+  const changeDemoWorkout = useCallback(async (workoutId: string, change: Partial<Workout>) => {
+    // Two quick changes must build on each other, not both on what was last drawn.
+    const next = latestWorkouts.current.map((item) => item.id === workoutId ? { ...item, ...change } : item);
+    latestWorkouts.current = next;
+    setWorkouts(next);
+    await persistDemo(athletes, next);
+  }, [athletes, persistDemo]);
+
   const signIn = useCallback(async (email: string, password: string, role: AccountRole) => {
     if (!supabase) throw new Error("Supabase is not configured.");
     await AsyncStorage.setItem(PENDING_ACCOUNT_ROLE_KEY, role);
@@ -451,7 +478,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const setActiveRole = useCallback(async (role: AccountRole) => {
     if (!accountRoles.includes(role)) throw new Error(`This account does not have a ${role} workspace.`);
-    if (session) await AsyncStorage.setItem(`${ACTIVE_ACCOUNT_ROLE_KEY}${session.user.id}`, role);
+    // The coach may have changed when workouts open since the demo started.
+    if (!isSupabaseConfigured) setDemoSettings(await loadDemoSettings());
+    await AsyncStorage.setItem(`${ACTIVE_ACCOUNT_ROLE_KEY}${session?.user.id ?? "demo"}`, role);
     setActiveRoleState(role);
   }, [accountRoles, session]);
 
@@ -667,23 +696,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (actualMiles !== null && (!completed || !Number.isFinite(actualMiles) || actualMiles < 0)) {
       throw new Error("Actual mileage must be zero or more and can only be saved for a completed run.");
     }
-    if (!supabase || !session) throw new Error("Run logging requires a connected athlete account.");
-
     // Undoing a run clears what was known about it. Otherwise only what changed is sent, so
     // finishing a run still works on a database that predates these columns.
     const next = completed ? details : NO_DETAILS;
     const changedDetails = next
       ? Object.fromEntries((Object.keys(NO_DETAILS) as (keyof RunDetails)[]).filter((key) => next[key] !== workout[key]).map((key) => [key, next[key]]))
       : {};
+    const change = {
+      ...changedDetails,
+      completed_at: completed ? workout.completed_at ?? new Date().toISOString() : null,
+      actual_miles: completed ? actualMiles : null,
+      // Feedback belongs to a finished run, so undoing the run clears it.
+      ...(!completed && (workout.effort !== null || workout.athlete_note) ? { effort: null, athlete_note: "" } : {})
+    };
+    if (!isSupabaseConfigured) {
+      await changeDemoWorkout(workoutId, change);
+      return;
+    }
+    if (!supabase || !session) throw new Error("Run logging requires a connected athlete account.");
     const { data, error: updateError } = await supabase
       .from("workouts")
-      .update({
-        ...changedDetails,
-        completed_at: completed ? workout.completed_at ?? new Date().toISOString() : null,
-        actual_miles: completed ? actualMiles : null,
-        // Feedback belongs to a finished run, so undoing the run clears it.
-        ...(!completed && (workout.effort !== null || workout.athlete_note) ? { effort: null, athlete_note: "" } : {})
-      })
+      .update(change)
       .eq("id", workoutId)
       .select(WORKOUT_COLUMNS)
       .single();
@@ -691,9 +724,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const saved = normalizeWorkout(data);
     setAthleteWorkouts((current) => current.map((item) => item.id === workoutId ? saved : item));
     setWorkouts((current) => current.map((item) => item.id === workoutId ? saved : item));
-  }, [activeRole, athleteProfile, athleteWorkouts, session]);
+  }, [activeRole, athleteProfile, athleteWorkouts, changeDemoWorkout, session]);
 
   const saveRunFeedback = useCallback(async (workoutId: string, effort: number | null, note: string) => {
+    if (!isSupabaseConfigured && activeRole === "athlete") {
+      await changeDemoWorkout(workoutId, { effort, athlete_note: note });
+      return;
+    }
     if (!supabase || !session || activeRole !== "athlete") throw new Error("Only the athlete can add how their run felt.");
     const { data, error: updateError } = await supabase
       .from("workouts")
@@ -705,7 +742,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const saved = normalizeWorkout(data);
     setAthleteWorkouts((current) => current.map((item) => item.id === workoutId ? saved : item));
     setWorkouts((current) => current.map((item) => item.id === workoutId ? saved : item));
-  }, [activeRole, session]);
+  }, [activeRole, changeDemoWorkout, session]);
 
   const replyToRun = useCallback(async (workoutId: string, reply: string) => {
     if (supabase && session) {
@@ -720,14 +757,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setWorkouts((current) => current.map((item) => item.id === workoutId ? saved : item));
       return;
     }
-    // Two quick replies must build on each other, not both on what was last drawn.
-    const next = latestWorkouts.current.map((item) => item.id === workoutId
-      ? { ...item, coach_reply: reply, coach_replied_at: reply ? new Date().toISOString() : null }
-      : item);
-    latestWorkouts.current = next;
-    setWorkouts(next);
-    await persistDemo(athletes, next);
-  }, [athletes, persistDemo, session]);
+    await changeDemoWorkout(workoutId, { coach_reply: reply, coach_replied_at: reply ? new Date().toISOString() : null });
+  }, [changeDemoWorkout, session]);
 
   const releaseWorkouts = useCallback(async (workoutIds: string[]) => {
     const released = { release_mode: "immediate" as const, release_time: null };

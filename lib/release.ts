@@ -56,6 +56,25 @@ export function isReleased(workout: Workout, settings: CoachSettings, now: Date)
   return release === "now" || (release !== "manual" && release <= now);
 }
 
+/**
+ * What an athlete may see of their own workouts. The database does this for real accounts (see
+ * get_locked_workouts in supabase/schema.sql); this is for demo mode, which has no database.
+ */
+export function splitReleased(workouts: Workout[], settings: CoachSettings, now: Date): { visible: Workout[]; locked: LockedWorkout[] } {
+  const hidden = workouts.filter((workout) => !isReleased(workout, settings, now));
+  return {
+    visible: workouts.filter((workout) => !hidden.includes(workout)),
+    locked: settings.release_preview === "nothing" ? [] : hidden.map((workout) => {
+      const release = getRelease(workout, settings);
+      return {
+        date: workout.date,
+        activity_type: settings.release_preview === "type" ? workout.activity_type : null,
+        releases_at: release instanceof Date ? release.toISOString() : null
+      };
+    })
+  };
+}
+
 /** "6 PM today", "6 AM Thursday" or "6 PM Jan 10". */
 export function formatMoment(moment: Date, now: Date): string {
   const time = moment.toLocaleTimeString(undefined, moment.getMinutes() ? { hour: "numeric", minute: "2-digit" } : { hour: "numeric" });

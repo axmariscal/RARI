@@ -43,6 +43,9 @@ function fromRow({ announcement_receipts: receipts, ...row }: AnnouncementRow): 
 
 const DEMO_ID = "demo-announcement";
 
+/** Changes daily, and whenever the samples do. */
+const getDemoDay = () => `v2:${toISODate(new Date())}`;
+
 interface DemoStore {
   day: string;
   items: Announcement[];
@@ -58,10 +61,10 @@ function makeDemoAnnouncements(athleteIds: string[]): Announcement[] {
   };
   return [
     { ...base, id: `${DEMO_ID}-today`, category: "meeting", title: "Team meeting", event_date: today, event_time: "18:00", location: "Clubhouse", ...answer([0, 1, 2]) },
-    { ...base, id: `${DEMO_ID}-practice`, category: "practice", title: "Team practice", body: "Bring trail shoes. We start by the north parking lot.", event_date: addDays(today, 3), event_time: "07:30", location: "Riverside Park", ...answer([0, 1, 2]) },
-    { ...base, id: `${DEMO_ID}-meetup`, category: "meetup", title: "Coffee meet-up", event_date: addDays(today, 10), event_time: "09:00", location: "Corner Cafe", ...answer([0, 2], [1]) },
-    { ...base, id: `${DEMO_ID}-race`, category: "race", title: "City Half Marathon", event_date: addDays(today, 18), event_time: "08:00", location: "Main Street", ...answer([0]) },
-    { ...base, id: `${DEMO_ID}-track`, category: "general", title: "Track is closed this week", body: "Run your workout on the river path instead. It’s marked every half mile.", ...answer([]), confirmedAthleteIds: athleteIds.slice(0, 3) }
+    { ...base, id: `${DEMO_ID}-practice`, category: "practice", title: "Team practice", body: "Bring trail shoes. We start by the north parking lot.", event_date: addDays(today, 3), event_time: "07:30", location: "Riverside Park", ...answer([1, 2]) },
+    { ...base, id: `${DEMO_ID}-meetup`, category: "meetup", title: "Coffee meet-up", event_date: addDays(today, 10), event_time: "09:00", location: "Corner Cafe", ...answer([2], [1]) },
+    { ...base, id: `${DEMO_ID}-race`, category: "race", title: "City Half Marathon", event_date: addDays(today, 18), event_time: "08:00", location: "Main Street", ...answer([2]) },
+    { ...base, id: `${DEMO_ID}-track`, category: "general", title: "Track is closed this week", body: "Run your workout on the river path instead. It’s marked every half mile.", ...answer([]), confirmedAthleteIds: athleteIds.slice(1, 3) }
   ];
 }
 
@@ -84,7 +87,7 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
     try {
       if (demoMode) {
         const raw = await AsyncStorage.getItem(DEMO_KEY);
-        const today = toISODate(new Date());
+        const today = getDemoDay();
         const stored = raw ? JSON.parse(raw) as DemoStore : null;
         // The samples start fresh each day so their dates stay ahead. Added messages are kept.
         const items = stored?.day === today ? stored.items : [
@@ -139,7 +142,7 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
   }, [coachId, demoMode, load]);
 
   const updateDemo = useCallback(async (next: Announcement[]) => {
-    await AsyncStorage.setItem(DEMO_KEY, JSON.stringify({ day: toISODate(new Date()), items: next } satisfies DemoStore));
+    await AsyncStorage.setItem(DEMO_KEY, JSON.stringify({ day: getDemoDay(), items: next } satisfies DemoStore));
     setAnnouncements(next);
   }, []);
 
@@ -184,6 +187,10 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
 
   const athleteId = activeRole === "athlete" ? athleteProfile?.id ?? null : null;
   const confirm = useCallback(async (id: string) => {
+    if (demoMode && athleteId) {
+      await updateDemo(announcements.map((item) => item.id === id ? { ...item, confirmedAthleteIds: [...new Set([...item.confirmedAthleteIds, athleteId])] } : item));
+      return;
+    }
     if (!supabase || !athleteId) throw new Error("Only athletes can confirm a message.");
     const { error: confirmError } = await supabase
       .from("announcement_receipts")
@@ -192,9 +199,18 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
     setAnnouncements((current) => current.map((item) => item.id === id && !item.confirmedAthleteIds.includes(athleteId)
       ? { ...item, confirmedAthleteIds: [...item.confirmedAthleteIds, athleteId] }
       : item));
-  }, [athleteId]);
+  }, [announcements, athleteId, demoMode, updateDemo]);
 
   const answer = useCallback(async (id: string, going: boolean) => {
+    const mark = (item: Announcement): Announcement => item.id !== id || !athleteId ? item : {
+      ...item,
+      confirmedAthleteIds: [...new Set([...item.confirmedAthleteIds, athleteId])],
+      answers: { ...item.answers, [athleteId]: going }
+    };
+    if (demoMode && athleteId) {
+      await updateDemo(announcements.map(mark));
+      return;
+    }
     if (!supabase || !athleteId) throw new Error("Only athletes can answer an event.");
     const receipts = () => supabase!.from("announcement_receipts");
     const { data, error: updateError } = await receipts().update({ going }).eq("announcement_id", id).eq("athlete_id", athleteId).select("athlete_id");
@@ -203,12 +219,8 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
     // The column, or permission to change it, is missing until the database is updated.
     if (failure && ["PGRST204", "42703", "42501"].includes(failure.code)) throw new Error("Answers aren’t available yet. Let your coach know.");
     if (failure) throw new Error("That wasn’t saved. Check your connection and try again.");
-    setAnnouncements((current) => current.map((item) => item.id === id ? {
-      ...item,
-      confirmedAthleteIds: [...new Set([...item.confirmedAthleteIds, athleteId])],
-      answers: { ...item.answers, [athleteId]: going }
-    } : item));
-  }, [athleteId]);
+    setAnnouncements((current) => current.map(mark));
+  }, [announcements, athleteId, demoMode, updateDemo]);
 
   const value = useMemo(() => {
     const today = toISODate(new Date());
